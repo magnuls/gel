@@ -1,17 +1,6 @@
 # Webcam Control GUI
 
-A simple PyQt6 desktop app for controlling a UVC webcam (the "W1") on macOS:
-live preview plus sliders for every image control the camera exposes.
-
-## Why the extra CLI dependency?
-
-macOS's AVFoundation ignores exposure/gain/etc. sets coming from OpenCV, so
-this app talks to the camera on two channels:
-
-- **Preview:** OpenCV (`cv2.VideoCapture` via AVFoundation)
-- **Controls:** [`uvc-util`](https://github.com/jtfrey/uvc-util), a small
-  IOKit-based CLI vendored in `vendor/`, which reads/writes UVC controls
-  directly over USB — and works while the camera is streaming.
+A simple desktop app for controlling a UVC webcam on macOS:
 
 ## Controls
 
@@ -50,8 +39,7 @@ Or manually:
 .venv/bin/python -m webcam_gui
 ```
 
-macOS will ask for camera permission on first launch (once per launcher —
-the Terminal and the app bundle are prompted separately).
+macOS will ask for camera permission on first launch
 
 If the app bundle is ever missing (new machine, deleted from /Applications),
 recreate it: it's just `Contents/Info.plist` (with `NSCameraUsageDescription`)
