@@ -1,5 +1,6 @@
 # Webcam Control GUI
 
+I have a shit webcam and needed a free gui so I made this...
 A simple desktop app for controlling a UVC webcam on macOS:
 
 ## Controls
