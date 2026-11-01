@@ -1,2 +1,8 @@
 PyQt6
 opencv-python
+pyvirtualcam
+pyobjc-framework-AVFoundation
+pyobjc-framework-Quartz
+pyobjc-framework-ScreenCaptureKit
+pyobjc-framework-Vision
+pyobjc-framework-WebKit
