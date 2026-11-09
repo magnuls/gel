@@ -1,50 +1,54 @@
-"""Live preview: a QThread grabs frames from the camera via OpenCV/AVFoundation."""
+import threading
+import time
 
+import AVFoundation
 import cv2
-from PyQt6.QtCore import QThread, pyqtSignal
-from PyQt6.QtGui import QImage
-from PyQt6.QtMultimedia import QMediaDevices
 
 
-def find_capture_index(name_fragment: str = "W1") -> int:
-    """Match the AVFoundation device index by name; OpenCV enumerates cameras
-    in the same order as QMediaDevices."""
-    for i, dev in enumerate(QMediaDevices.videoInputs()):
-        if name_fragment.lower() in dev.description().lower():
-            return i
-    return 0
+def cameras():
+    found = list(AVFoundation.AVCaptureDevice.devicesWithMediaType_(AVFoundation.AVMediaTypeVideo) or [])
+    found += list(AVFoundation.AVCaptureDevice.devicesWithMediaType_(AVFoundation.AVMediaTypeMuxed) or [])
+    return [str(d.localizedName()) for d in sorted(found, key=lambda d: str(d.uniqueID()))]
 
 
-class PreviewThread(QThread):
-    frame_ready = pyqtSignal(QImage)
-    error = pyqtSignal(str)
+def find_capture_index(name):
+    names = cameras()
+    return names.index(name) if name in names else None
 
-    def __init__(self, capture_index: int, parent=None):
-        super().__init__(parent)
-        self._index = capture_index
-        self._running = True
+
+class Capture(threading.Thread):
+    def __init__(self, name, width, height, fps):
+        super().__init__(daemon=True)
+        self.camera, self.size = name, (width, height, fps)
+        self.latest, self.error = None, ""
+        self.running = True
+        self.start()
 
     def run(self):
-        cap = cv2.VideoCapture(self._index, cv2.CAP_AVFOUNDATION)
-        if not cap.isOpened():
-            self.error.emit(
-                "Could not open the camera — is it in use by another app, "
-                "or missing camera permission?"
-            )
-            return
-        try:
-            while self._running:
+        while self.running:
+            index = find_capture_index(self.camera)
+            if index is None:
+                self.error = f"{self.camera} is not connected."
+                self.latest = None
+                time.sleep(1)
+                continue
+            cap = cv2.VideoCapture(index, cv2.CAP_AVFOUNDATION)
+            width, height, fps = self.size
+            cap.set(cv2.CAP_PROP_FRAME_WIDTH, max(width, height))
+            cap.set(cv2.CAP_PROP_FRAME_HEIGHT, min(width, height))
+            cap.set(cv2.CAP_PROP_FPS, fps)
+            last = time.monotonic()
+            while self.running and cap.isOpened() and time.monotonic() - last < 3:
                 ok, frame = cap.read()
-                if not ok:
-                    self.msleep(50)
-                    continue
-                rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                h, w, _ = rgb.shape
-                image = QImage(rgb.data, w, h, 3 * w, QImage.Format.Format_RGB888)
-                self.frame_ready.emit(image.copy())
-        finally:
+                if ok:
+                    self.latest, self.error, last = frame, "", time.monotonic()
+                else:
+                    time.sleep(0.01)
             cap.release()
+            if self.running:
+                self.latest = None
+                self.error = f"No picture from {self.camera}. Check that it is plugged in and allowed in Privacy & Security, Camera."
+                time.sleep(1)
 
     def stop(self):
-        self._running = False
-        self.wait(2000)
+        self.running = False
