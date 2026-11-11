@@ -7,10 +7,10 @@ from PyQt6.QtWidgets import (
     QGridLayout,
     QLabel,
     QPushButton,
-    QSlider,
     QWidget,
 )
 
+from .theme import GelSlider
 from .uvc_controls import AE_APERTURE_PRIORITY, AE_MANUAL, UvcCamera, UvcError
 
 LABELS = {
@@ -38,12 +38,13 @@ class ControlPanel(QWidget):
         super().__init__(parent)
         self._cam = camera
         self._status = status_cb
-        self._sliders: dict[str, tuple[QSlider, QLabel]] = {}
+        self._sliders: dict[str, tuple[GelSlider, QLabel]] = {}
         self._debounce: dict[str, QTimer] = {}
         self._pending: dict[str, int] = {}
 
         controls = set(camera.list_controls())
         grid = QGridLayout(self)
+        grid.setContentsMargins(0, 0, 0, 0)
         grid.setColumnStretch(1, 1)
         row = 0
 
@@ -96,7 +97,8 @@ class ControlPanel(QWidget):
         if info.minimum is None or info.maximum is None:
             return row
         grid.addWidget(QLabel(LABELS.get(name, name)), row, 0)
-        slider = QSlider(Qt.Orientation.Horizontal)
+        slider = GelSlider(name)
+        slider.setAccessibleName(LABELS.get(name, name))
         slider.setRange(info.minimum, info.maximum)
         slider.setSingleStep(info.step or 1)
         value_label = QLabel()

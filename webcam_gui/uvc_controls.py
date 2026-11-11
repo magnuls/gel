@@ -35,6 +35,17 @@ class ControlInfo:
     current: int | None
 
 
+def find_vendor_product(name: str) -> str | None:
+    if not UVC_UTIL.exists():
+        return None
+    out = subprocess.run([str(UVC_UTIL), "-d"], capture_output=True, text=True, timeout=5).stdout
+    for line in out.splitlines():
+        m = re.match(r"\d+\s+(0x\w+:0x\w+)\s+\S+\s+\S+\s+(.+)$", line.strip())
+        if m and m.group(2).strip() == name:
+            return m.group(1)
+    return None
+
+
 class UvcCamera:
     def __init__(self, vendor_product: str | None = VENDOR_PRODUCT):
         if not UVC_UTIL.exists():
