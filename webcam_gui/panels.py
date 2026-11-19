@@ -2,13 +2,12 @@ import subprocess
 import threading
 from pathlib import Path
 
-import numpy as np
-from PyQt6.QtCore import QObject, QProcess, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QProcess, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor
 from PyQt6.QtMultimedia import QMediaDevices, QWindowCapture
 from PyQt6.QtWidgets import (
-    QCheckBox, QColorDialog, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
-    QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit, QPushButton, QSpinBox, QVBoxLayout, QWidget,
+    QCheckBox, QColorDialog, QComboBox, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
+    QListWidget, QListWidgetItem, QMenu, QPlainTextEdit, QPushButton, QSpinBox, QVBoxLayout, QWidget,
 )
 
 from .camera_preview import cameras
@@ -45,7 +44,9 @@ class Page(QWidget):
         self.store.changed.connect(self.refresh)
 
     def section(self, text, box=None):
-        (box or self.box).addWidget(QLabel(text, objectName="section"))
+        label = QLabel(text, objectName="section")
+        label.setIndent(0)
+        (box or self.box).addWidget(label)
 
     def hint(self, text, box=None):
         label = QLabel(text, objectName="hint", wordWrap=True)
@@ -65,7 +66,6 @@ class Page(QWidget):
         bar = GelSlider(path.split(".")[-1])
         bar.setRange(low, high)
         bar.setAccessibleName(label)
-        bar.setToolTip("Double-click the number to reset")
         value = QPushButton(objectName="value")
         value.setFlat(True)
         value.setFixedWidth(48)
@@ -85,7 +85,6 @@ class Page(QWidget):
             value.setText(f"{now}{unit}")
             bar.update()
 
-        bar.setToolTip("")
         bar.valueChanged.connect(lambda v: self.store.set(path, v))
         value.clicked.connect(lambda: self.store.set(path, default))
         for item in (name, bar, value):

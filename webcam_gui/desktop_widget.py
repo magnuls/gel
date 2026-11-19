@@ -17,7 +17,7 @@ class DesktopWidget(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)
         self.setWindowTitle("Webcam Control widget")
         self.setFixedSize(320, 262)
-        self.image, self.grab, self.count = None, None, 0
+        self.image, self.held, self.count = None, None, 0
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 12, 12, 12)
         layout.addStretch()
@@ -132,14 +132,14 @@ class DesktopWidget(QWidget):
             p.drawText(view, Qt.AlignmentFlag.AlignCenter, str(self.count))
 
     def mousePressEvent(self, event):
-        self.grab = event.globalPosition().toPoint() - self.pos()
+        self.held = event.globalPosition().toPoint() - self.pos()
 
     def mouseMoveEvent(self, event):
-        if self.grab is not None:
-            self.move(event.globalPosition().toPoint() - self.grab)
+        if self.held is not None:
+            self.move(event.globalPosition().toPoint() - self.held)
 
     def mouseReleaseEvent(self, event):
-        if self.grab is not None:
+        if self.held is not None:
             self.store.set("widget.x", self.x())
             self.store.set("widget.y", self.y())
-        self.grab = None
+        self.held = None

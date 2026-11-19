@@ -161,6 +161,7 @@ class Engine(QThread):
         pipelines, device, device_size = {}, None, None
         last, card, old, changed_at, scene_key = None, None, None, 0.0, None
         message, ticks, second = "", 0, time.monotonic()
+        due, total = second, 0
         while self.running:
             started = time.monotonic()
             if not self.wants:
@@ -198,7 +199,7 @@ class Engine(QThread):
                     raw = capture.latest if capture else None
                     if raw is not None:
                         self.raw_size = raw.shape[1], raw.shape[0]
-                        if ticks % 15 == 0:
+                        if total % 15 == 0:
                             half = min(raw.shape[1], raw.shape[0] * 3 // 4) // 2
                             middle = raw.shape[1] // 2
                             small = cv2.resize(raw[:, middle - half:middle + half], (72, 96), interpolation=cv2.INTER_AREA)
@@ -237,9 +238,11 @@ class Engine(QThread):
                 message = note
                 self.status.emit(note)
             ticks += 1
+            total += 1
             if started - second >= 1:
                 self.rate, ticks, second = ticks / (started - second), 0, started
-            time.sleep(max(0, 1 / fps - (time.monotonic() - started)))
+            due = max(due + 1 / fps, time.monotonic() - 1 / fps)
+            time.sleep(max(0, due - time.monotonic()))
         for capture in self.captures.values():
             capture.stop()
         if device:

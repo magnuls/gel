@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from PyQt6.QtCore import QPointF, QRectF, QSize, Qt
 from PyQt6.QtGui import QColor, QImage, QLinearGradient, QPainter, QPainterPath, QPen
 from PyQt6.QtWidgets import QAbstractButton, QSlider
@@ -9,6 +11,7 @@ LINE = "#8c8c8c"
 INK = "#1a1a1a"
 SOFT = "#434343"
 TALLY = "#b3121d"
+ARROW = Path(__file__).with_name("arrow.svg").as_posix()
 
 STYLE = f"""
 * {{ font-family: "Avenir Next"; font-size: 13px; color: {INK}; }}
@@ -32,7 +35,8 @@ QPushButton#rail:checked {{ background: {RAISED}; color: {INK}; font-weight: 700
 QPushButton#rail:focus {{ border: 2px solid {INK}; }}
 QPushButton#scene {{ border-radius: 14px; padding: 5px 14px; }}
 QComboBox, QLineEdit, QPlainTextEdit, QSpinBox {{ background: #dedede; border: 1px solid {LINE}; border-radius: 5px; padding: 5px 8px; selection-background-color: {INK}; selection-color: #ffffff; }}
-QComboBox::drop-down {{ border: none; width: 20px; }}
+QComboBox::drop-down {{ border: none; width: 24px; }}
+QComboBox::down-arrow {{ image: url("{ARROW}"); width: 12px; height: 12px; }}
 QComboBox QAbstractItemView, QMenu {{ background: #dedede; color: {INK}; selection-background-color: {INK}; selection-color: #ffffff; }}
 QMenu::item {{ padding: 5px 18px; }}
 QMenu::item:selected {{ background: {INK}; color: #ffffff; }}
@@ -41,11 +45,14 @@ QListWidget::item {{ padding: 6px; }}
 QListWidget::item:selected {{ background: {INK}; color: #ffffff; }}
 QCheckBox {{ spacing: 8px; padding: 3px 0; }}
 QCheckBox::indicator {{ width: 16px; height: 16px; border: 1px solid {SOFT}; border-radius: 4px; background: #dedede; }}
-QCheckBox::indicator:checked {{ background: {INK}; border: 4px solid #dedede; }}
+QCheckBox::indicator:checked {{ background: {INK}; border: 4px solid #dedede; width: 10px; height: 10px; }}
 QCheckBox:focus {{ text-decoration: underline; }}
 QScrollBar:vertical {{ background: transparent; width: 10px; }}
 QScrollBar::handle:vertical {{ background: {LINE}; border-radius: 5px; min-height: 30px; }}
-QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; }}
+QScrollBar:horizontal {{ background: transparent; height: 8px; }}
+QScrollBar::handle:horizontal {{ background: {LINE}; border-radius: 4px; min-width: 30px; }}
+QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
+QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
 QToolTip {{ background: {INK}; color: #ffffff; border: none; padding: 4px; }}
 """
 
@@ -54,7 +61,7 @@ TRACKS = {
     "gain": ("#2b2b2b", "#f4f4f4"), "exposure-time-abs": ("#2b2b2b", "#f4f4f4"),
     "gamma": ("#2b2b2b", "#f4f4f4"), "backlight-compensation": ("#2b2b2b", "#f4f4f4"),
     "highlights": ("#8c8c8c", "#ffffff"), "shadows": ("#161616", "#8c8c8c"),
-    "contrast": ("#858585", "#7c7c7c", "#111111", "#f8f8f8"),
+    "contrast": ("#9c9c9c", "#7c7c7c", "#1a1a1a"),
     "warmth": ("#4d82c4", "#d8d8d8", "#e39a2d"), "white-balance-temp": ("#e39a2d", "#d8d8d8", "#4d82c4"),
     "tint": ("#4f9f57", "#d8d8d8", "#bb58a6"),
     "saturation": ("#8a8a8a", "#a8797b", "#cf3f45"), "vibrance": ("#8a8a8a", "#7393a8", "#2e93d1"),

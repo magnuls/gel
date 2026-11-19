@@ -1,6 +1,5 @@
 import time
 
-import objc
 from Foundation import NSURL, NSURLRequest
 from PyQt6.QtCore import QObject, QTimer
 from PyQt6.QtGui import QGuiApplication, QImage
