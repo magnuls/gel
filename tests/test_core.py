@@ -1,0 +1,107 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+from webcam_gui import looks
+from webcam_gui.audio import Limiter, Spectral
+from webcam_gui.pipeline import crop_rect
+from webcam_gui.scene import arrange, blank, draw_layers, import_obs, wrap
+from webcam_gui.store import LOOK, Store, new_layer
+
+
+class Core(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.path = Path(self.folder.name)
+        self.addCleanup(self.folder.cleanup)
+
+    def test_neutral_look_changes_nothing(self):
+        self.assertLess(np.abs(looks.grade(looks.grid(), LOOK) - looks.grid()).max(), 1e-5)
+
+    def test_every_filter_stays_in_range(self):
+        for name in looks.FILTERS:
+            out = looks.grade(looks.grid(), {**LOOK, "filter": name, "exposure": 50})
+            self.assertTrue(0 <= out.min() and out.max() <= 1, name)
+
+    def test_luts_keep_channel_order(self):
+        axis = np.linspace(0, 1, 5)
+        red_first = [(1 - r, g, b) for b in axis for g in axis for r in axis]
+        blue_first = [(1 - r, g, b) for r in axis for g in axis for b in axis]
+        cube, dl = self.path / "a.cube", self.path / "a.3dl"
+        cube.write_text("LUT_3D_SIZE 5\n" + "\n".join("%f %f %f" % c for c in red_first))
+        dl.write_text("\n".join("%d %d %d" % tuple(round(v * 4095) for v in c) for c in blue_first))
+        colors = np.random.default_rng(1).random((50, 3))
+        for path in (cube, dl):
+            got = looks.sample(looks.load_lut(path), colors)
+            self.assertLess(np.abs(got - (colors * [-1, 1, 1] + [1, 0, 0])).max(), 0.001)
+
+    def test_broken_lut_is_refused(self):
+        path = self.path / "bad.cube"
+        path.write_text("LUT_3D_SIZE 5\n0 0 0\n")
+        with self.assertRaises(ValueError):
+            looks.load_lut(path)
+
+    def test_crop_stays_inside(self):
+        for zoom in (1, 1.5, 4):
+            for cx in (0, 0.5, 1):
+                x, y, w, h = crop_rect(1920, 1080, 1080, 1920, zoom, cx, 1 - cx)
+                self.assertTrue(x >= 0 and y >= 0 and x + w <= 1920.01 and y + h <= 1080.01)
+
+    def test_layers_reach_the_frame(self):
+        frame = blank(200, 100, "#000000")
+        draw_layers(wrap(frame), [new_layer("color", color="#ff0000", w=0.5, h=0.5)], lambda l: None, {})
+        self.assertEqual(frame[50, 100].tolist(), [0, 0, 255, 255])
+        self.assertEqual(frame[5, 5].tolist(), [0, 0, 0, 255])
+
+    def test_arrange_row(self):
+        layers = [new_layer("color", x=x, w=0.2, group="g") for x in (0.7, 0.3, 0.5)]
+        self.assertTrue(arrange(layers, "g", True))
+        xs = sorted(l["x"] for l in layers)
+        self.assertAlmostEqual(xs[1] - xs[0], 0.22)
+        self.assertFalse(arrange(layers, "", True))
+
+    def test_undo_and_save(self):
+        store = Store(self.path / "s.json")
+        store.set("scene.framing.zoom", 200)
+        store.step(True)
+        self.assertEqual(store.get("scene.framing.zoom"), 100)
+        store.step(False)
+        store.save()
+        self.assertEqual(Store(self.path / "s.json").get("scene.framing.zoom"), 200)
+        self.assertEqual((self.path / "s.json").stat().st_mode & 0o777, 0o600)
+
+    def test_damaged_settings_are_kept(self):
+        (self.path / "s.json").write_text("{oops")
+        Store(self.path / "s.json")
+        self.assertTrue((self.path / "s.damaged.json").exists())
+
+    def test_obs_import(self):
+        path = self.path / "obs.json"
+        path.write_text(json.dumps({"sources": [
+            {"id": "text_ft2_source_v2", "name": "Hi", "settings": {"text": "Hello"}},
+            {"id": "odd", "name": "Odd", "settings": {}},
+            {"id": "scene", "name": "Main", "settings": {"items": [{"name": "Hi"}, {"name": "Odd"}]}},
+        ]}))
+        scenes, skipped = import_obs(path)
+        self.assertEqual(scenes[0]["layers"][0]["text"], "Hello")
+        self.assertEqual(skipped, ["odd"])
+
+    def test_sound_passes_through_cleanly(self):
+        t = np.arange(48000) / 48000
+        tone = np.repeat((np.sin(2 * np.pi * 440 * t) * 0.5)[:, None], 2, 1).astype(np.float32)
+        s = Spectral()
+        out = np.concatenate([s.run(tone[i:i + 960], lambda _, x: x) for i in range(0, 48000, 960)])
+        self.assertEqual(len(out), len(tone))
+        self.assertAlmostEqual(float(np.sqrt((out[5000:] ** 2).mean())), 0.3536, 2)
+
+    def test_limiter(self):
+        limiter = Limiter()
+        loud = np.full((960, 2), 3, np.float32)
+        self.assertLessEqual(float(limiter.run(loud).max()), 0.9)
+
+
+if __name__ == "__main__":
+    unittest.main()

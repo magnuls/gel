@@ -46,11 +46,11 @@ class Page(QWidget):
     def section(self, text, box=None):
         label = QLabel(text, objectName="section")
         label.setIndent(0)
-        (box or self.box).addWidget(label)
+        (self.box if box is None else box).addWidget(label)
 
     def hint(self, text, box=None):
         label = QLabel(text, objectName="hint", wordWrap=True)
-        (box or self.box).addWidget(label)
+        (self.box if box is None else box).addWidget(label)
         return label
 
     def refresh(self, path=""):
@@ -89,7 +89,7 @@ class Page(QWidget):
         value.clicked.connect(lambda: self.store.set(path, default))
         for item in (name, bar, value):
             line.addWidget(item, 1 if item is bar else 0)
-        (box or self.box).addWidget(row)
+        (self.box if box is None else box).addWidget(row)
         self.bound.append(load)
         load()
         return row
@@ -103,30 +103,31 @@ class Page(QWidget):
             item.blockSignals(False)
 
         item.toggled.connect(lambda v: self.store.set(path, v))
-        (box or self.box).addWidget(item)
+        (self.box if box is None else box).addWidget(item)
         self.bound.append(load)
         load()
         return item
 
-    def choice(self, label, path, options, box=None):
+    def choice(self, label, path, options, box=None, names=None):
         row = QWidget()
         line = QHBoxLayout(row)
         line.setContentsMargins(0, 0, 0, 0)
         name = QLabel(label)
         name.setFixedWidth(92)
         combo = QComboBox()
-        combo.addItems(options)
+        for option, shown in zip(options, names or options):
+            combo.addItem(shown, option)
         combo.setAccessibleName(label)
 
         def load():
             combo.blockSignals(True)
-            combo.setCurrentText(str(self.store.get(path)))
+            combo.setCurrentIndex(max(0, combo.findData(self.store.get(path))))
             combo.blockSignals(False)
 
-        combo.currentTextChanged.connect(lambda v: self.store.set(path, v))
+        combo.currentIndexChanged.connect(lambda _: self.store.set(path, combo.currentData()))
         line.addWidget(name)
         line.addWidget(combo, 1)
-        (box or self.box).addWidget(row)
+        (self.box if box is None else box).addWidget(row)
         self.bound.append(load)
         load()
         return row
@@ -140,7 +141,7 @@ class Page(QWidget):
             line.addWidget(button)
             made.append(button)
         line.addStretch()
-        (box or self.box).addLayout(line)
+        (self.box if box is None else box).addLayout(line)
         return made
 
     def pick_color(self, path):
@@ -289,7 +290,8 @@ class Scenes(Page):
         self.name.setAccessibleName("Scene name")
         self.name.editingFinished.connect(lambda: self.store.set("scene.name", self.name.text().strip() or "Scene"))
         self.box.addWidget(self.name)
-        self.choice("Start from", "scene.base", ["camera", "color"])
+        self.choice("Start from", "scene.base", ["camera", "color"], names=["My camera", "A plain color"])
+        self.plain = self.buttons(("Choose color", lambda: self.pick_color("scene.color")))[0]
         self.choice("Transition", "transition", ["Fade", "Slide", "Cut"])
         self.buttons(("New", self.add_scene), ("Duplicate", self.copy_scene), ("Delete", self.delete_scene))
         self.buttons(("Undo", lambda: self.store.step(True)), ("Redo", lambda: self.store.step(False)), ("Import from OBS", self.obs))
@@ -328,6 +330,7 @@ class Scenes(Page):
         super().refresh(path)
         if not hasattr(self, "editor"):
             return
+        self.plain.setVisible(self.store.scene["base"] == "color")
         if not self.name.hasFocus():
             self.name.setText(self.store.scene["name"])
         layers = self.store.scene["layers"]

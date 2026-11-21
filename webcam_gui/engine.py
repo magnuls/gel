@@ -116,7 +116,7 @@ class Engine(QThread):
             behind = None
             if back:
                 behind = np.zeros((h, w, 4), np.uint8)
-                sheet = QImage(behind.data, w, h, w * 4, QImage.Format.Format_ARGB32_Premultiplied)
+                sheet = wrap(behind, QImage.Format.Format_ARGB32_Premultiplied)
                 draw_layers(sheet, back, find, values)
             frame = shot(main, w, h, scene["framing"], scene["backdrop"], behind)
             front = [l for l in layers if not l["behind"]]
@@ -149,7 +149,7 @@ class Engine(QThread):
         card[..., 3] = 255
         font = QFont("Avenir Next")
         font.setPixelSize(h // 12)
-        canvas = QImage(card.data, w, h, w * 4, QImage.Format.Format_RGB32)
+        canvas = wrap(card)
         painter = QPainter(canvas)
         painter.setFont(font)
         painter.setPen(QColor("white"))
