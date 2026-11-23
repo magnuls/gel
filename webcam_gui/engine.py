@@ -10,7 +10,7 @@ from PyQt6.QtGui import QColor, QFont, QImage, QPainter
 
 from .camera_preview import Capture
 from .pipeline import Pipeline
-from .scene import Media, blank, draw_layers, wrap
+from .scene import Media, blank, draw_layers, paint_back, wrap
 
 
 class Engine(QThread):
@@ -118,6 +118,7 @@ class Engine(QThread):
                 behind = np.zeros((h, w, 4), np.uint8)
                 sheet = wrap(behind, QImage.Format.Format_ARGB32_Premultiplied)
                 draw_layers(sheet, back, find, values)
+                paint_back(behind, sheet)
             frame = shot(main, w, h, scene["framing"], scene["backdrop"], behind)
             front = [l for l in layers if not l["behind"]]
         else:
@@ -134,6 +135,7 @@ class Engine(QThread):
             for emoji, x, y in self.gestures:
                 painter.drawText(int(x * w) - h // 14, max(h // 7, int(y * h) - h // 40), emoji)
             painter.end()
+        paint_back(frame, canvas)
         return frame
 
     def transition(self, old, new, progress, kind):
@@ -155,6 +157,7 @@ class Engine(QThread):
         painter.setPen(QColor("white"))
         painter.drawText(canvas.rect(), 0x84, "Paused")
         painter.end()
+        paint_back(card, canvas)
         return card
 
     def run(self):

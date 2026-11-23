@@ -8,14 +8,19 @@ from PyQt6.QtCore import QRectF, Qt
 from PyQt6.QtGui import (
     QBrush, QColor, QFont, QFontMetricsF, QImage, QImageReader, QLinearGradient, QPainter, QPainterPath, QPen,
 )
-from PyQt6.sip import voidptr
 
 from .store import new_layer, new_scene
 
 
 def wrap(frame, form=QImage.Format.Format_RGB32):
     h, w = frame.shape[:2]
-    return QImage(voidptr(frame.ctypes.data, frame.nbytes, True), w, h, w * 4, form)
+    return QImage(frame.data, w, h, w * 4, form)
+
+
+def paint_back(frame, image):
+    bits = image.constBits()
+    bits.setsize(frame.nbytes)
+    frame[:] = np.frombuffer(bits, np.uint8).reshape(frame.shape)
 
 
 def blank(w, h, color):

@@ -8,7 +8,7 @@ import numpy as np
 from webcam_gui import looks
 from webcam_gui.audio import Limiter, Spectral
 from webcam_gui.pipeline import crop_rect
-from webcam_gui.scene import arrange, blank, draw_layers, import_obs, wrap
+from webcam_gui.scene import arrange, blank, draw_layers, import_obs, paint_back, wrap
 from webcam_gui.store import LOOK, Store, new_layer
 
 
@@ -52,7 +52,9 @@ class Core(unittest.TestCase):
 
     def test_layers_reach_the_frame(self):
         frame = blank(200, 100, "#000000")
-        draw_layers(wrap(frame), [new_layer("color", color="#ff0000", w=0.5, h=0.5)], lambda l: None, {})
+        canvas = wrap(frame)
+        draw_layers(canvas, [new_layer("color", color="#ff0000", w=0.5, h=0.5)], lambda l: None, {})
+        paint_back(frame, canvas)
         self.assertEqual(frame[50, 100].tolist(), [0, 0, 255, 255])
         self.assertEqual(frame[5, 5].tolist(), [0, 0, 0, 255])
 
