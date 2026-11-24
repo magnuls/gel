@@ -620,6 +620,12 @@ class Sound(Page):
             self.output.setCurrentIndex(max(0, self.output.findData(self.store.data["audio"]["monitor"])))
         super().refresh(path)
 
+    def showEvent(self, event):
+        self.studio.mixer.listen(True)
+
+    def hideEvent(self, event):
+        self.studio.mixer.listen(False)
+
     def measure(self):
         if not self.isVisible():
             return

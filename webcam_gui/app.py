@@ -4,6 +4,7 @@ from pathlib import Path
 import numpy as np
 from PyQt6.QtCore import QCameraPermission, QEvent, QMicrophonePermission, QObject, QPointF, QRectF, Qt, QTimer
 from PyQt6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
+from PyQt6.QtMultimedia import QMediaDevices
 from PyQt6.QtWidgets import (
     QApplication, QButtonGroup, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
     QLineEdit, QMainWindow, QMenu, QPushButton, QScrollArea, QSpinBox, QStackedWidget, QSystemTrayIcon, QVBoxLayout,
@@ -438,6 +439,13 @@ def main() -> int:
     if send(["show"]) is not None:
         return 0
     store = Store()
+    if not store.path.exists():
+        name = QMediaDevices.defaultAudioInput().description()
+        if name:
+            store.data["audio"]["tracks"].append(
+                {"kind": "microphone", "name": name, "volume": 100, "mute": False, "denoise": False, "delay": 0}
+            )
+            store.touch("audio")
     studio = Studio(store)
     window = MainWindow(studio)
     window.resize(1240, 860)

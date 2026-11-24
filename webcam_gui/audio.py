@@ -216,6 +216,7 @@ class Mixer(QObject):
         super().__init__()
         self.store, self.engine = store, engine
         self.tracks = {}
+        self.listening = False
         self.spectral, self.limiter = Spectral(), Limiter()
         self.level = 0.0
         self.sink = self.sink_io = None
@@ -231,7 +232,7 @@ class Mixer(QObject):
         if not path.startswith(("audio", "wants")):
             return
         config = self.store.data["audio"]
-        active = bool(self.engine.wants & {"window", "record", "live"}) or bool(self.engine.wants and config["monitor"])
+        active = self.listening or bool(self.engine.wants & {"record", "live"}) or bool(self.engine.wants and config["monitor"])
         needed = {(t["kind"], t["name"]): t for t in config["tracks"]} if active else {}
         for key in [k for k in self.tracks if k not in needed]:
             self.tracks.pop(key).stop()
@@ -260,6 +261,10 @@ class Mixer(QObject):
             self.timer.start()
         elif not active:
             self.timer.stop()
+
+    def listen(self, on):
+        self.listening = on
+        self.sync("audio")
 
     def tick(self):
         n = int((time.monotonic() - self.clock) * RATE) - self.done

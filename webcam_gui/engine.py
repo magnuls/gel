@@ -133,7 +133,7 @@ class Engine(QThread):
             font.setPixelSize(h // 7)
             painter.setFont(font)
             for emoji, x, y in self.gestures:
-                painter.drawText(int(x * w) - h // 14, max(h // 7, int(y * h) - h // 40), emoji)
+                painter.drawText(int(x * w) + h // 12, max(h // 7, int(y * h) - h // 40), emoji)
             painter.end()
         paint_back(frame, canvas)
         return frame
