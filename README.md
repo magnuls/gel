@@ -13,7 +13,27 @@ controls the connected camera actually supports appear.
 
 Note: webcams have fixed apertures — no UVC camera exposes aperture control.
 
+## Everything else
+
+- Picture: exposure, contrast, warmth etc in software, on top of the camera's own controls
+- Filters: 11 built in, or drop in a `.cube` / `.3dl` LUT
+- Backdrop: blur, replace, or a real green screen
+- Framing: zoom, mirror, rotate, face follow, stabilizing, emoji for hand signs
+- Scenes: text, images, GIFs, video, screen, windows, more cameras, web pages, OBS import
+- Sound: mics, whole Mac or one app, noise reduction, EQ, delay
+- Recording (saved in `~/Movies/Webcam Control`), trimming, streaming to several places
+- "Use in other apps" sends the picture to Zoom etc as **OBS Virtual Camera** (OBS has to be
+  installed with its camera extension turned on, but not running its own virtual camera)
+- Desktop widget: drag it anywhere, "Show me" turns the camera on
+
+Control it from Shortcuts, a Stream Deck or a script: `./run.sh ctl help`
+
+Settings live in `~/Library/Application Support/Webcam Control`. Tests:
+`.venv/bin/python -m unittest tests.test_core`
+
 ## Setup
+
+Needs `ffmpeg` (`brew install ffmpeg`) for recording and streaming.
 
 ```sh
 python3 -m venv .venv
@@ -40,16 +60,17 @@ Or manually:
 .venv/bin/python -m webcam_gui
 ```
 
-macOS will ask for camera permission on first launch
+macOS will ask for camera permission on first launch; the app shows up in
+System Settings → Privacy & Security → Camera as **Python**. If the prompt
+never appears, run `tccutil reset Camera org.python.python` and relaunch.
 
 If the app bundle is ever missing (new machine, deleted from /Applications),
 recreate it: it's just `Contents/Info.plist` (with `NSCameraUsageDescription`)
 plus an executable `Contents/MacOS/webcam-control` shell script that runs
-`exec .venv/bin/python -m webcam_gui` from this directory.
+`exec /usr/bin/arch -arm64 .venv/bin/python -m webcam_gui "$@"` from this directory.
+Keep the `arch -arm64`: without it macOS opens the script under Rosetta and Qt won't load.
 
 ## Different camera?
 
-The app targets the W1 by USB vendor:product ID (`0x32e6:0x9228`). To use
-another UVC camera, run `vendor/uvc-util -d` to find its ID and update
-`VENDOR_PRODUCT` in `webcam_gui/uvc_controls.py`, and `CAMERA_NAME` in
-`webcam_gui/app.py`.
+Pick it from the menu at the top left. If it's a UVC camera its own controls show up
+at the bottom of Picture.
