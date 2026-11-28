@@ -1,8 +1,9 @@
 import sys
 from pathlib import Path
 
+import AVFoundation
 import numpy as np
-from PyQt6.QtCore import QCameraPermission, QEvent, QMicrophonePermission, QObject, QPointF, QRectF, Qt, QTimer
+from PyQt6.QtCore import QEvent, QObject, QPointF, QRectF, Qt, QTimer
 from PyQt6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from PyQt6.QtMultimedia import QMediaDevices
 from PyQt6.QtWidgets import (
@@ -413,6 +414,13 @@ class Reopen(QObject):
         return False
 
 
+ASK, ALLOWED = 0, 3
+
+
+def permission(kind):
+    return AVFoundation.AVCaptureDevice.authorizationStatusForMediaType_(kind)
+
+
 def tray_icon():
     image = QPixmap(44, 44)
     image.fill(Qt.GlobalColor.transparent)
@@ -481,22 +489,30 @@ def main() -> int:
     reopen = Reopen(window, widget)
     app.installEventFilter(reopen)
 
-    def start():
-        studio.engine.start()
-        if app.checkPermission(QMicrophonePermission()) == Qt.PermissionStatus.Undetermined:
-            app.requestPermission(QMicrophonePermission(), lambda _: studio.mixer.sync("audio"))
+    def ask(kind):
+        if permission(kind) == ASK:
+            AVFoundation.AVCaptureDevice.requestAccessForMediaType_completionHandler_(kind, lambda granted: None)
 
-    def answered(_=None):
-        if app.checkPermission(QCameraPermission()) != Qt.PermissionStatus.Granted:
-            window.say("Camera access is off. Turn it on in System Settings, Privacy & Security, Camera, then reopen.")
-        start()
+    def wait_for_camera():
+        now = permission(AVFoundation.AVMediaTypeVideo)
+        if now == ASK:
+            studio.message.emit("Allow camera access in the box macOS is showing.")
+            return
+        if now == ALLOWED:
+            waiting.stop()
+            studio.message.emit("")
+            studio.engine.start()
+            ask(AVFoundation.AVMediaTypeAudio)
+        else:
+            studio.message.emit("Camera access is off. Turn on Webcam Control in System Settings, Privacy & Security, Camera.")
+
+    waiting = QTimer(interval=500)
+    waiting.timeout.connect(wait_for_camera)
 
     if store.data["widget"]["shown"]:
         widget.place()
     if "--quiet" not in sys.argv:
         reveal()
-    if app.checkPermission(QCameraPermission()) == Qt.PermissionStatus.Granted:
-        start()
-    else:
-        app.requestPermission(QCameraPermission(), answered)
+    ask(AVFoundation.AVMediaTypeVideo)
+    waiting.start()
     return app.exec()

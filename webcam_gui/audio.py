@@ -1,6 +1,7 @@
 import time
 import wave
 
+import AVFoundation
 import numpy as np
 import objc
 import CoreMedia
@@ -115,6 +116,9 @@ class Microphone(Track):
         super().__init__(info)
         device = next((d for d in QMediaDevices.audioInputs() if d.description() == info["name"]), None)
         self.source = None
+        if AVFoundation.AVCaptureDevice.authorizationStatusForMediaType_(AVFoundation.AVMediaTypeAudio) != 3:
+            self.error = "Turn on Webcam Control in Privacy & Security, Microphone, then reopen"
+            return
         if device is None:
             self.error = "Not connected"
             return
