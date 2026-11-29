@@ -49,7 +49,7 @@ clang -o vendor/uvc-util vendor/uvc-util-src/src/*.m -framework Foundation -fram
 The easy ways:
 
 - **Double-click "Webcam Control"** in `/Applications` (also findable via
-  Spotlight/Launchpad). It's a tiny app-bundle wrapper around this project's
+  Spotlight/Launchpad). It's a tiny native launcher around this project's
   venv Python, so code changes here take effect on the next launch — nothing
   to rebuild.
 - **`./run.sh`** from this directory.
@@ -61,14 +61,15 @@ Or manually:
 ```
 
 macOS will ask for camera permission on first launch; the app shows up in
-System Settings → Privacy & Security → Camera as **Python**. If the prompt
-never appears, run `tccutil reset Camera org.python.python` and relaunch.
+System Settings → Privacy & Security → Camera as **Webcam Control** (or as your terminal
+if you use `run.sh`). If the prompt
+never appears, run `tccutil reset Camera local.magnus.webcam-control` and relaunch.
 
 If the app bundle is ever missing (new machine, deleted from /Applications),
-recreate it: it's just `Contents/Info.plist` (with `NSCameraUsageDescription`)
-plus an executable `Contents/MacOS/webcam-control` shell script that runs
-`exec /usr/bin/arch -arm64 .venv/bin/python -m webcam_gui "$@"` from this directory.
-Keep the `arch -arm64`: without it macOS opens the script under Rosetta and Qt won't load.
+recreate it: make `Contents/Info.plist` (with `NSCameraUsageDescription` and
+`NSMicrophoneUsageDescription`), then run `./launcher/build.sh`. The launcher runs Python inside
+the app itself. A plain shell script doesn't work there: macOS opens it under Rosetta and
+never asks for the camera. Rebuilding it means allowing the camera again.
 
 ## Different camera?
 
