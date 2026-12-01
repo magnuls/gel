@@ -2,7 +2,7 @@ from pathlib import Path
 
 from PyQt6.QtCore import QPointF, QRectF, QSize, Qt
 from PyQt6.QtGui import QColor, QImage, QLinearGradient, QPainter, QPainterPath, QPen
-from PyQt6.QtWidgets import QAbstractButton, QSlider
+from PyQt6.QtWidgets import QAbstractButton, QSlider, QWidget
 
 CARD = "#b9b9b9"
 RAISED = "#cdcdcd"
@@ -174,13 +174,11 @@ class Swatch(QAbstractButton):
         p.drawText(QRectF(0, 108, 76, 18), Qt.AlignmentFlag.AlignCenter, text)
 
 
-class Meter(QSlider):
+class Meter(QWidget):
     def __init__(self, parent=None):
-        super().__init__(Qt.Orientation.Horizontal, parent)
+        super().__init__(parent)
         self.level = 0.0
-        self.setEnabled(False)
         self.setFixedHeight(8)
-        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
 
     def show_level(self, level):
         self.level = level

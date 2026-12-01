@@ -12,7 +12,7 @@ FRAME_BYTES = 4
 
 class Encoder:
     def __init__(self, target, w, h, fps, bitrate, live=False, vertical=False, secret=""):
-        self.target, self.live, self.fps, self.secret = target, live, fps, secret
+        self.fps, self.secret = fps, secret
         self.error = ""
         audio_read, self.audio_fd = os.pipe()
         command = [
@@ -38,13 +38,12 @@ class Encoder:
         self.started = time.monotonic()
         self.frames = self.samples = 0
         self.closed = False
-        self.threads = [
-            threading.Thread(target=self._pump, args=(self.video, self.process.stdin.fileno()), daemon=True),
-            threading.Thread(target=self._pump, args=(self.audio, self.audio_fd), daemon=True),
-            threading.Thread(target=self._errors, daemon=True),
-        ]
-        for thread in self.threads:
-            thread.start()
+        for work, args in (
+            (self._pump, (self.video, self.process.stdin.fileno())),
+            (self._pump, (self.audio, self.audio_fd)),
+            (self._errors, ()),
+        ):
+            threading.Thread(target=work, args=args, daemon=True).start()
 
     def _pump(self, source, fd):
         broken = False

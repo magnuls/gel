@@ -11,6 +11,11 @@ from PyQt6.QtGui import QColor, QFont, QImage, QPainter
 from .camera_preview import Capture
 from .pipeline import Pipeline
 from .scene import Media, blank, draw_layers, paint_back, wrap
+from .store import current_profile, current_scene
+
+
+PREVIEW = 1280
+cv2.setNumThreads(2)
 
 
 class Engine(QThread):
@@ -71,22 +76,20 @@ class Engine(QThread):
         names = {l["path"] or main for l in layers if l["kind"] == "camera" and not l["hidden"]}
         if scene["base"] == "camera":
             names.add(main)
-        profile = next((p for p in state["profiles"] if p["name"] == state["profile"]), state["profiles"][0])
-        self._cameras(names, profile)
+        self._cameras(names, current_profile(state))
         self.media.prune({l["path"] for l in layers})
         values = {"scene": scene["name"], "camera": main}
-        pictures = {}
 
-        def shot(name, width, height, framing, backdrop, behind=None):
+        def shot(name, width, height, layer="", behind=None):
             capture = self.captures.get(name)
             raw = capture.latest if capture else None
             if raw is None:
                 return None
-            key = name if behind is None and (width, height) != (w, h) else "base"
-            pipeline = pipelines.setdefault(key, None) or Pipeline()
-            pipelines[key] = pipeline
+            if (name, layer) not in pipelines:
+                pipelines[name, layer] = Pipeline()
+            pipeline = pipelines[name, layer]
             out = pipeline.process(
-                raw, width, height, state["look"], framing, backdrop, state["luts"], behind,
+                raw, width, height, state["look"], scene["framing"], scene["backdrop"], state["luts"], behind,
                 state["gestures"] and name == main,
             )
             self.gestures = pipeline.gestures if name == main else self.gestures
@@ -102,11 +105,8 @@ class Engine(QThread):
                 name = layer["path"] or main
                 width = max(64, int(layer["w"] * w) // 2 * 2)
                 height = max(64, int(layer["h"] * h) // 2 * 2)
-                frame = shot(name, width, height, scene["framing"], {**scene["backdrop"]})
-                if frame is None:
-                    return None
-                pictures[layer["id"]] = frame
-                return wrap(frame)
+                frame = shot(name, width, height, layer["id"])
+                return None if frame is None else wrap(frame)
             return self.sources.image(layer) if self.sources else None
 
         self.gestures = []
@@ -119,12 +119,14 @@ class Engine(QThread):
                 sheet = wrap(behind, QImage.Format.Format_ARGB32_Premultiplied)
                 draw_layers(sheet, back, find, values)
                 paint_back(behind, sheet)
-            frame = shot(main, w, h, scene["framing"], scene["backdrop"], behind)
+            frame = shot(main, w, h, behind=behind)
             front = [l for l in layers if not l["behind"]]
         else:
             front = layers
         if frame is None:
             frame = blank(w, h, scene["color"])
+        if not front and not self.gestures:
+            return frame
         canvas = wrap(frame)
         draw_layers(canvas, front, find, values)
         if self.gestures and scene["base"] == "camera":
@@ -164,7 +166,7 @@ class Engine(QThread):
         pipelines, device, device_size = {}, None, None
         last, card, old, changed_at, scene_key = None, None, None, 0.0, None
         message, ticks, second = "", 0, time.monotonic()
-        due, total = second, 0
+        due, total, shown, held = second, 0, None, None
         while self.running:
             started = time.monotonic()
             if not self.wants:
@@ -175,10 +177,13 @@ class Engine(QThread):
                 time.sleep(0.1)
                 continue
             state = self.store.snapshot
-            profile = next((p for p in state["profiles"] if p["name"] == state["profile"]), state["profiles"][0])
+            profile = current_profile(state)
             w, h, fps = profile["width"], profile["height"], profile["fps"]
-            index = min(state["scene"], len(state["scenes"]) - 1)
-            scene = state["scenes"][index]
+            shrink = min(1, PREVIEW / max(w, h))
+            if not self.encoders and not self.wants - {"window", "widget"}:
+                w, h, shrink = int(w * shrink) // 2 * 2, int(h * shrink) // 2 * 2, 1
+            index, scene = state["scene"], current_scene(state)
+            fresh = True
             try:
                 with objc.autorelease_pool():
                     if self.paused and last is not None and last.shape[:2] == (h, w):
@@ -189,7 +194,12 @@ class Engine(QThread):
                         if scene_key not in (None, index) and state["transition"] != "Cut":
                             old, changed_at = last, started
                         scene_key = index
-                        frame = self.compose(state, scene, w, h, pipelines)
+                        source = self.captures.get(state["camera"])
+                        source = source.latest if source else None
+                        seen, shown = shown, (id(source), id(state), w, h)
+                        fresh = bool(scene["layers"]) or old is not None or shown != seen or last is None
+                        frame = self.compose(state, scene, w, h, pipelines) if fresh else last
+                        held = source
                         progress = (started - changed_at) / 0.35
                         if old is not None and progress < 1 and old.shape == frame.shape:
                             frame = self.transition(old, frame, progress, state["transition"])
@@ -202,7 +212,7 @@ class Engine(QThread):
                     raw = capture.latest if capture else None
                     if raw is not None:
                         self.raw_size = raw.shape[1], raw.shape[0]
-                        if total % 15 == 0:
+                        if total % 20 == 0 and "window" in self.wants:
                             half = min(raw.shape[1], raw.shape[0] * 3 // 4) // 2
                             middle = raw.shape[1] // 2
                             small = cv2.resize(raw[:, middle - half:middle + half], (72, 96), interpolation=cv2.INTER_AREA)
@@ -230,9 +240,8 @@ class Engine(QThread):
                                 encoder.push_video(cv2.cvtColor(raw, cv2.COLOR_BGR2BGRA))
                         else:
                             encoder.push_video(frame)
-                    if self.wants & {"window", "widget"}:
-                        scale = min(1, 1280 / max(w, h))
-                        view = cv2.resize(frame, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA) if scale < 1 else frame
+                    if fresh and self.wants & {"window", "widget"}:
+                        view = cv2.resize(frame, None, fx=shrink, fy=shrink) if shrink < 1 else frame
                         self.preview.emit(wrap(view).copy())
             except Exception as e:
                 note = f"Picture error: {e}"

@@ -9,6 +9,7 @@ from PyQt6.QtCore import QObject, QTimer, pyqtSignal
 
 from .audio import Mixer
 from .engine import Engine
+from .looks import filter_names
 from .outputs import Encoder
 from .sources import Sources
 
@@ -224,8 +225,7 @@ class Studio(QObject):
             self.pick_scene(names.index(rest.lower()))
             return "OK"
         if name == "filter":
-            from .looks import FILTERS
-            names = [*FILTERS, *(Path(p).stem for p in data["luts"])]
+            names = filter_names(data["luts"])
             match = next((n for n in names if n.lower() == rest.lower()), None)
             if not match:
                 return "Error: filters are " + ", ".join(names)

@@ -1,5 +1,4 @@
 import sys
-from pathlib import Path
 
 import AVFoundation
 import numpy as np
@@ -7,7 +6,7 @@ from PyQt6.QtCore import QEvent, QObject, QPointF, QRectF, Qt, QTimer
 from PyQt6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from PyQt6.QtMultimedia import QMediaDevices
 from PyQt6.QtWidgets import (
-    QApplication, QButtonGroup, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
+    QApplication, QButtonGroup, QComboBox, QFileDialog, QHBoxLayout, QLabel,
     QLineEdit, QMainWindow, QMenu, QPushButton, QScrollArea, QSpinBox, QStackedWidget, QSystemTrayIcon, QVBoxLayout,
     QWidget,
 )
@@ -15,26 +14,12 @@ from PyQt6.QtWidgets import (
 from . import looks, theme
 from .camera_preview import cameras
 from .desktop_widget import DesktopWidget
-from .panels import Backdrop, Framing, Picture, Recordings, Scenes, Share, Sound
+from .panels import Backdrop, FormDialog, Framing, Picture, Recordings, Scenes, Share, Sound, clear
 from .remote import HotKeys, Remote, command_line, send
 from .scene import rect
-from .store import Store
+from .store import Store, new_track
 from .studio import Studio
 from .theme import Swatch
-
-
-class FormDialog(QDialog):
-    def __init__(self, parent, title, rows):
-        super().__init__(parent)
-        self.setWindowTitle(title)
-        form = QFormLayout(self)
-        for label, widget in rows:
-            form.addRow(label, widget)
-        box = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        box.button(QDialogButtonBox.StandardButton.Ok).setText(title)
-        box.accepted.connect(self.accept)
-        box.rejected.connect(self.reject)
-        form.addRow(box)
 
 
 class Preview(QWidget):
@@ -331,10 +316,7 @@ class MainWindow(QMainWindow):
             self.profile.addItems(["Add a size", "Delete this size"])
             self.profile.setCurrentText(self.store.profile["name"])
         if path in ("", "scene", "scenes", "scene.name"):
-            while item := self.scene_row.takeAt(0):
-                if item.widget():
-                    item.widget().hide()
-                    item.widget().deleteLater()
+            clear(self.scene_row)
             for i, scene in enumerate(data["scenes"]):
                 button = QPushButton(scene["name"], objectName="scene")
                 button.setCheckable(True)
@@ -343,12 +325,9 @@ class MainWindow(QMainWindow):
                 self.scene_row.addWidget(button)
             self.scene_row.addStretch()
         if path in ("", "luts"):
-            while item := self.swatch_row.takeAt(0):
-                if item.widget():
-                    item.widget().hide()
-                    item.widget().deleteLater()
+            clear(self.swatch_row)
             self.swatches = {}
-            for name in [*looks.FILTERS, *(Path(p).stem for p in data["luts"])]:
+            for name in looks.filter_names(data["luts"]):
                 swatch = Swatch(name)
                 swatch.clicked.connect(lambda _, n=name: self.store.set("look.filter", n) or self.mark())
                 self.swatches[name] = swatch
@@ -408,9 +387,11 @@ class Reopen(QObject):
         self.window, self.widget = window, widget
 
     def eventFilter(self, target, event):
-        if event.type() == QEvent.Type.ApplicationActivate and not self.window.isVisible():
-            if not self.widget.underMouse():
-                QTimer.singleShot(0, self.window.show)
+        if (
+            event.type() == QEvent.Type.ApplicationActivate
+            and not self.window.isVisible() and not self.widget.underMouse()
+        ):
+            QTimer.singleShot(0, self.window.show)
         return False
 
 
@@ -450,9 +431,7 @@ def main() -> int:
     if not store.path.exists():
         name = QMediaDevices.defaultAudioInput().description()
         if name:
-            store.data["audio"]["tracks"].append(
-                {"kind": "microphone", "name": name, "volume": 100, "mute": False, "denoise": False, "delay": 0}
-            )
+            store.data["audio"]["tracks"].append(new_track("microphone", name))
             store.touch("audio")
     studio = Studio(store)
     window = MainWindow(studio)
@@ -470,7 +449,7 @@ def main() -> int:
 
     studio.show_window.connect(reveal)
     store.changed.connect(follow)
-    remote = Remote(studio.command)
+    studio.remote = Remote(studio.command)
     keys = HotKeys([(15, studio.toggle_record), (35, studio.toggle_pause), (9, studio.toggle_virtual), (13, reveal)])
     if keys.failed:
         studio.message.emit("Another app already uses some of the keyboard shortcuts.")

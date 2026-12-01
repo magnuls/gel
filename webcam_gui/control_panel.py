@@ -1,5 +1,3 @@
-"""Control panel: one row per UVC control the camera reports, built at runtime."""
-
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtWidgets import (
     QCheckBox,
@@ -25,8 +23,6 @@ LABELS = {
     "hue": "Hue",
     "backlight-compensation": "Backlight compensation",
 }
-
-# Order sliders sensibly; anything the camera reports beyond this list is appended.
 PREFERRED_ORDER = list(LABELS)
 
 POWER_LINE_OPTIONS = ["Disabled", "50 Hz", "60 Hz"]
@@ -118,8 +114,6 @@ class ControlPanel(QWidget):
         self._debounce[name] = timer
         return row + 1
 
-    # -- writes ------------------------------------------------------------
-
     def _on_slider(self, name: str, value: int, label: QLabel):
         label.setText(str(value))
         self._pending[name] = value
@@ -158,8 +152,6 @@ class ControlPanel(QWidget):
             self._status(str(e))
         self.refresh()
 
-    # -- reads -------------------------------------------------------------
-
     def _set_slider_enabled(self, name: str, enabled: bool):
         if name in self._sliders:
             self._sliders[name][0].setEnabled(enabled)
@@ -179,7 +171,6 @@ class ControlPanel(QWidget):
         label.setText(str(value))
 
     def refresh(self):
-        """Pull every control's current value from the camera into the UI."""
         for name in self._sliders:
             self._sync_slider(name)
         if self._ae_check is not None:

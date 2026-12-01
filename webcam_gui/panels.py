@@ -1,12 +1,14 @@
+import copy
 import subprocess
 import threading
 from pathlib import Path
 
+import cv2
 from PyQt6.QtCore import QProcess, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor
 from PyQt6.QtMultimedia import QMediaDevices, QWindowCapture
 from PyQt6.QtWidgets import (
-    QCheckBox, QColorDialog, QComboBox, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
+    QCheckBox, QColorDialog, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
     QListWidget, QListWidgetItem, QMenu, QPlainTextEdit, QPushButton, QSpinBox, QVBoxLayout, QWidget,
 )
 
@@ -14,7 +16,7 @@ from .camera_preview import cameras
 from .control_panel import ControlPanel
 from .outputs import trim
 from .scene import arrange, import_obs
-from .store import LOOK, new_layer, new_scene
+from .store import LOOK, new_layer, new_scene, new_track
 from .studio import AGENT
 from .theme import GelSlider, Meter
 from .uvc_controls import UvcCamera, UvcError, find_vendor_product
@@ -29,6 +31,20 @@ def clear(layout):
             item.widget().deleteLater()
         elif item.layout():
             clear(item.layout())
+
+
+class FormDialog(QDialog):
+    def __init__(self, parent, title, rows):
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        form = QFormLayout(self)
+        for label, widget in rows:
+            form.addRow(label, widget)
+        box = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        box.button(QDialogButtonBox.StandardButton.Ok).setText(title)
+        box.accepted.connect(self.accept)
+        box.rejected.connect(self.reject)
+        form.addRow(box)
 
 
 class Page(QWidget):
@@ -500,7 +516,6 @@ class Scenes(Page):
         self.append([new_scene("New scene")])
 
     def copy_scene(self):
-        import copy
         scene = copy.deepcopy(self.store.scene)
         scene["name"] += " copy"
         self.append([scene])
@@ -531,8 +546,6 @@ class Scenes(Page):
 
 
 class Sound(Page):
-    apps_found = pyqtSignal(list)
-
     def __init__(self, studio):
         super().__init__(studio, "Sound")
         self.add = QPushButton("Add sound")
@@ -554,8 +567,6 @@ class Sound(Page):
         self.box.addWidget(self.output)
         self.hint("Pick headphones to listen, or a loopback device such as BlackHole to use this mix as a microphone in other apps.")
         self.meters, self.shape = [], None
-        self.apps = []
-        self.apps_found.connect(lambda names: setattr(self, "apps", names))
         self.timer = QTimer(self, interval=60)
         self.timer.timeout.connect(self.measure)
         self.timer.start()
@@ -577,7 +588,7 @@ class Sound(Page):
         tracks = self.store.data["audio"]["tracks"]
         if any((t["kind"], t["name"]) == (kind, name) for t in tracks):
             return
-        tracks.append({"kind": kind, "name": name, "volume": 100, "mute": False, "denoise": False, "delay": 0})
+        tracks.append(new_track(kind, name))
         self.store.touch("audio.tracks")
 
     def remove(self, index):
@@ -658,7 +669,7 @@ class Share(Page):
         self.section("Past streams")
         self.past = self.hint("")
         self.section("This Mac")
-        self.widget = self.check("Show the desktop widget", "widget.shown")
+        self.check("Show the desktop widget", "widget.shown")
         login = QCheckBox("Open when I log in")
         login.setChecked(AGENT.exists())
         login.toggled.connect(studio.set_login)
@@ -694,7 +705,6 @@ class Share(Page):
         self.store.touch("streams.on")
 
     def add(self):
-        from .app import FormDialog
         servers = {
             "Twitch": "rtmp://live.twitch.tv/app", "YouTube": "rtmp://a.rtmp.youtube.com/live2",
             "Facebook": "rtmps://live-api-s.facebook.com:443/rtmp", "Other": "",
@@ -785,8 +795,6 @@ class Recordings(Page):
     def cut(self):
         if not (path := self.current()):
             return
-        from .app import FormDialog
-        import cv2
         cap = cv2.VideoCapture(path, cv2.CAP_FFMPEG)
         seconds = max(1, int(cap.get(cv2.CAP_PROP_FRAME_COUNT) / (cap.get(cv2.CAP_PROP_FPS) or 30)))
         cap.release()

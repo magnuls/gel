@@ -25,6 +25,18 @@ BACKDROP = {
 }
 
 
+def current_profile(data):
+    return next((p for p in data["profiles"] if p["name"] == data["profile"]), data["profiles"][0])
+
+
+def current_scene(data):
+    return data["scenes"][min(data["scene"], len(data["scenes"]) - 1)]
+
+
+def new_track(kind, name):
+    return {"kind": kind, "name": name, "volume": 100, "mute": False, "denoise": False, "delay": 0}
+
+
 def new_scene(name, layers=(), **extra):
     return {
         "name": name, "base": "camera", "color": "#3c4650", "layers": list(layers),
@@ -106,13 +118,11 @@ class Store(QObject):
 
     @property
     def scene(self):
-        index = min(self.data["scene"], len(self.data["scenes"]) - 1)
-        return self.data["scenes"][index]
+        return current_scene(self.data)
 
     @property
     def profile(self):
-        found = [p for p in self.data["profiles"] if p["name"] == self.data["profile"]]
-        return (found or self.data["profiles"])[0]
+        return current_profile(self.data)
 
     def _walk(self, path):
         keys = path.split(".")
@@ -129,9 +139,8 @@ class Store(QObject):
 
     def set(self, path, value):
         node, key = self._walk(path)
-        if key in node if isinstance(node, dict) else True:
-            if node[key] == value:
-                return
+        if node[key] == value:
+            return
         if path.startswith("scene."):
             self.remember(path)
         node[key] = value

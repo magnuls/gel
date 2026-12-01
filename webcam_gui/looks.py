@@ -53,6 +53,15 @@ FILTERS = {
 }
 
 
+def filter_names(luts):
+    return [*FILTERS, *(Path(p).stem for p in luts)]
+
+
+def rgb_bytes(color):
+    n = int(color.lstrip("#")[-6:], 16)
+    return n >> 16, n >> 8 & 255, n & 255
+
+
 def sample(table, c):
     n = table.shape[0]
     p = np.clip(c, 0, 1) * (n - 1)

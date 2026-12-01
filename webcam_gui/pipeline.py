@@ -52,10 +52,7 @@ def fill(image, w, h):
 
 
 def solid(color, w, h):
-    n = int(color.lstrip("#")[-6:], 16)
-    c = Quartz.CIColor.colorWithRed_green_blue_(
-        (n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255
-    )
+    c = Quartz.CIColor.colorWithRed_green_blue_(*(v / 255 for v in looks.rgb_bytes(color)))
     return Quartz.CIImage.imageWithColor_(c).imageByCroppingToRect_(Quartz.CGRectMake(0, 0, w, h))
 
 
@@ -81,7 +78,7 @@ def name_gesture(up, thumb_high):
 
 class Pipeline:
     def __init__(self):
-        self.context = Quartz.CIContext.contextWithOptions_(None)
+        self.context = Quartz.CIContext.contextWithOptions_({Quartz.kCIContextCacheIntermediates: False})
         self.sequence = Vision.VNSequenceRequestHandler.alloc().init()
         self.person = request(Vision.VNGeneratePersonSegmentationRequest)
         self.person.setQualityLevel_(1)
@@ -127,7 +124,7 @@ class Pipeline:
         self.zoom += (self.target_zoom - self.zoom) * 0.05
 
     def steady(self, bgr):
-        small = cv2.resize(bgr, (320, 180), interpolation=cv2.INTER_AREA)
+        small = cv2.resize(bgr, (320, 180))
         gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY).astype(np.float32)
         if self.previous is not None:
             shift, response = cv2.phaseCorrelate(self.previous, gray)
@@ -215,7 +212,7 @@ class Pipeline:
         mask = self.mask(image, w, h) if need else None
 
         if look["lowlight"]:
-            mean = float(cv2.resize(bgr, (32, 18), interpolation=cv2.INTER_AREA).mean()) / 255
+            mean = float(bgr[::32, ::32].mean()) / 255
             goal = float(np.clip(np.log(0.45) / np.log(np.clip(mean, 0.02, 0.98)), 0.45, 1))
             self.gain += (goal - self.gain) * 0.05
             image = apply(image, "CIGammaAdjust", Power=self.gain)

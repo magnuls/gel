@@ -8,7 +8,7 @@ import CoreMedia
 import ScreenCaptureKit as SCK
 from Foundation import NSObject
 from PyQt6.QtCore import QObject, Qt, QTimer
-from PyQt6.QtMultimedia import QAudio, QAudioFormat, QAudioSink, QAudioSource, QMediaDevices
+from PyQt6.QtMultimedia import QAudioFormat, QAudioSink, QAudioSource, QMediaDevices
 
 RATE = 48000
 N = 1024

@@ -9,6 +9,7 @@ from PyQt6.QtGui import (
     QBrush, QColor, QFont, QFontMetricsF, QImage, QImageReader, QLinearGradient, QPainter, QPainterPath, QPen,
 )
 
+from .looks import rgb_bytes
 from .store import new_layer, new_scene
 
 
@@ -24,9 +25,9 @@ def paint_back(frame, image):
 
 
 def blank(w, h, color):
-    n = int(color.lstrip("#")[-6:], 16)
+    r, g, b = rgb_bytes(color)
     frame = np.empty((h, w, 4), np.uint8)
-    frame[:] = (n & 255, n >> 8 & 255, n >> 16, 255)
+    frame[:] = (b, g, r, 255)
     return frame
 
 

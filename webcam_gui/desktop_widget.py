@@ -5,7 +5,7 @@ from PyQt6.QtGui import QColor, QGuiApplication, QPainter, QPainterPath
 from PyQt6.QtWidgets import QHBoxLayout, QMenu, QPushButton, QVBoxLayout, QWidget
 
 from . import theme
-from .looks import FILTERS
+from .looks import filter_names
 
 
 class DesktopWidget(QWidget):
@@ -84,7 +84,8 @@ class DesktopWidget(QWidget):
         if not self.studio.engine.wants - {"window"}:
             self.image = None
         self.scene.setText(self.fontMetrics().elidedText(self.store.scene["name"], Qt.TextElideMode.ElideRight, 100))
-        self.filter.setText("Filter: " + self.store.data["look"]["filter"] if self.store.data["look"]["filter"] == "None" else self.store.data["look"]["filter"])
+        name = self.store.data["look"]["filter"]
+        self.filter.setText("No filter" if name == "None" else name)
         self.record.setChecked(bool(self.studio.recording or self.studio.counting))
         self.record.setText(self.studio.elapsed() or "Record")
         self.pause.setChecked(self.studio.engine.paused)
@@ -98,9 +99,8 @@ class DesktopWidget(QWidget):
         menu.exec(self.scene.mapToGlobal(QPoint(0, self.scene.height())))
 
     def filter_menu(self):
-        from pathlib import Path
         menu = QMenu(self)
-        for name in [*FILTERS, *(Path(p).stem for p in self.store.data["luts"])]:
+        for name in filter_names(self.store.data["luts"]):
             menu.addAction(name, lambda n=name: self.store.set("look.filter", n))
         menu.exec(self.filter.mapToGlobal(QPoint(0, self.filter.height())))
 
