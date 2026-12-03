@@ -166,7 +166,7 @@ class Engine(QThread):
         pipelines, device, device_size = {}, None, None
         last, card, old, changed_at, scene_key = None, None, None, 0.0, None
         message, ticks, second = "", 0, time.monotonic()
-        due, total, shown, held = second, 0, None, None
+        due, total, shown = second, 0, None
         while self.running:
             started = time.monotonic()
             if not self.wants:
@@ -186,8 +186,9 @@ class Engine(QThread):
             fresh = True
             try:
                 with objc.autorelease_pool():
-                    if self.paused and last is not None and last.shape[:2] == (h, w):
-                        card = self._pause_card(last) if card is None else card
+                    if self.paused:
+                        if card is None or card.shape[:2] != (h, w):
+                            card = self._pause_card(blank(w, h, scene["color"]) if last is None else cv2.resize(last, (w, h)))
                         frame = card
                     else:
                         card = None
@@ -196,10 +197,11 @@ class Engine(QThread):
                         scene_key = index
                         source = self.captures.get(state["camera"])
                         source = source.latest if source else None
-                        seen, shown = shown, (id(source), id(state), w, h)
-                        fresh = bool(scene["layers"]) or old is not None or shown != seen or last is None
+                        now = (source, state, w, h)
+                        same = shown is not None and source is shown[0] and state is shown[1] and now[2:] == shown[2:]
+                        fresh = bool(scene["layers"]) or old is not None or last is None or not same
+                        shown = now
                         frame = self.compose(state, scene, w, h, pipelines) if fresh else last
-                        held = source
                         progress = (started - changed_at) / 0.35
                         if old is not None and progress < 1 and old.shape == frame.shape:
                             frame = self.transition(old, frame, progress, state["transition"])

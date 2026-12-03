@@ -81,12 +81,12 @@ class Sources(QObject):
     def sync(self, path="scenes"):
         if not path.startswith(("scene", "wants")):
             return
-        needed = {}
+        needed = set()
         if self.engine.wants:
             for layer in self.store.scene["layers"]:
-                if layer["kind"] in ("screen", "window", "web") and not layer["hidden"]:
-                    if layer["kind"] == "screen" or layer["path"]:
-                        needed[layer["kind"], layer["path"]] = layer
+                kind, path = layer["kind"], layer["path"]
+                if not layer["hidden"] and (kind == "screen" or (kind in ("window", "web") and path)):
+                    needed.add((kind, path))
         for key in [k for k in self.live if k not in needed]:
             self.live.pop(key).stop()
         for kind, path in needed:
