@@ -10,6 +10,7 @@ from . import looks
 
 SRGB = Quartz.CGColorSpaceCreateWithName(Quartz.kCGColorSpaceSRGB)
 BGRA = Quartz.kCIFormatBGRA8
+CONTEXT = Quartz.CIContext.contextWithOptions_({Quartz.kCIContextCacheIntermediates: False})
 MASK_FORMAT = 1278226488
 HAND = {
     "wrist": Vision.VNHumanHandPoseObservationJointNameWrist,
@@ -27,6 +28,15 @@ def to_ci(bgra):
     return Quartz.CIImage.imageWithBitmapData_bytesPerRow_size_format_colorSpace_(
         NSData.dataWithBytes_length_(raw, len(raw)), w * 4, Quartz.CGSizeMake(w, h), BGRA, SRGB
     )
+
+
+def render(image, w, h):
+    size = image.extent().size
+    if (size.width, size.height) != (w, h):
+        image = image.imageByApplyingTransform_(Quartz.CGAffineTransformMakeScale(w / size.width, h / size.height))
+    out = bytearray(w * h * 4)
+    CONTEXT.render_toBitmap_rowBytes_bounds_format_colorSpace_(image, out, w * 4, Quartz.CGRectMake(0, 0, w, h), BGRA, SRGB)
+    return np.frombuffer(out, np.uint8).reshape(h, w, 4)
 
 
 def request(cls):
@@ -78,7 +88,6 @@ def name_gesture(up, thumb_high):
 
 class Pipeline:
     def __init__(self):
-        self.context = Quartz.CIContext.contextWithOptions_({Quartz.kCIContextCacheIntermediates: False})
         self.sequence = Vision.VNSequenceRequestHandler.alloc().init()
         self.person = request(Vision.VNGeneratePersonSegmentationRequest)
         self.person.setQualityLevel_(1)
@@ -123,9 +132,8 @@ class Pipeline:
         self.center += (self.target - self.center) * 0.07
         self.zoom += (self.target_zoom - self.zoom) * 0.05
 
-    def steady(self, bgr):
-        small = cv2.resize(bgr, (320, 180))
-        gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY).astype(np.float32)
+    def steady(self, image):
+        gray = cv2.cvtColor(render(image, 320, 180), cv2.COLOR_BGRA2GRAY).astype(np.float32)
         if self.previous is not None:
             shift, response = cv2.phaseCorrelate(self.previous, gray)
             if response > 0.2 and max(map(abs, shift)) < 20:
@@ -134,21 +142,21 @@ class Pipeline:
         self.smooth += (self.path - self.smooth) * 0.08
         return np.clip(self.path - self.smooth, -0.04, 0.04)
 
-    def frame(self, bgr, w, h, framing):
+    def frame(self, image, w, h, framing):
         turns = framing["rotate"] // 90 % 4
         if turns:
-            bgr = np.ascontiguousarray(np.rot90(bgr, -turns))
+            image = image.imageByApplyingOrientation_((1, 6, 3, 8)[turns])
         if framing["mirror"]:
-            bgr = cv2.flip(bgr, 1)
-        image = to_ci(cv2.cvtColor(bgr, cv2.COLOR_BGR2BGRA))
-        ih, iw = bgr.shape[:2]
+            image = image.imageByApplyingOrientation_(2)
+        size = image.extent().size
+        iw, ih = size.width, size.height
         zoom = framing["zoom"] / 100
         cx, cy = 0.5 + framing["x"] / 200, 0.5 - framing["y"] / 200
         if framing["auto"] != "Off":
             self.follow(image, framing["auto"])
             zoom, (cx, cy) = max(zoom, self.zoom), self.center
         if framing["stabilize"]:
-            dx, dy = self.steady(bgr)
+            dx, dy = self.steady(image)
             zoom, cx, cy = max(zoom, 1.1), cx + dx, cy - dy
         x, y, cw, ch = crop_rect(iw, ih, w, h, zoom, cx, cy)
         move = Quartz.CGAffineTransformMakeTranslation(-x, -y)
@@ -199,9 +207,9 @@ class Pipeline:
             self.image_cache = (path, None if data is None else to_ci(cv2.cvtColor(data, cv2.COLOR_BGR2BGRA)))
         return self.image_cache[1]
 
-    def process(self, bgr, w, h, look, framing, backdrop, luts=(), behind=None, gestures=False):
+    def process(self, raw, w, h, look, framing, backdrop, luts=(), behind=None, gestures=False):
         self.count += 1
-        image = self.frame(bgr, w, h, framing)
+        image = self.frame(raw, w, h, framing)
         area = Quartz.CGRectMake(0, 0, w, h)
         if gestures:
             self.read_hands(image)
@@ -212,7 +220,7 @@ class Pipeline:
         mask = self.mask(image, w, h) if need else None
 
         if look["lowlight"]:
-            mean = float(bgr[::32, ::32].mean()) / 255
+            mean = float(render(raw, 32, 18)[..., :3].mean()) / 255
             goal = float(np.clip(np.log(0.45) / np.log(np.clip(mean, 0.02, 0.98)), 0.45, 1))
             self.gain += (goal - self.gain) * 0.05
             image = apply(image, "CIGammaAdjust", Power=self.gain)
@@ -254,6 +262,4 @@ class Pipeline:
             image = apply(image, "CISharpenLuminance", Sharpness=look["sharpness"] / 60)
         data = self.cached("look", [look, list(luts)], lambda: looks.cube(look, luts))
         image = apply(image, "CIColorCubeWithColorSpace", CubeDimension=looks.SIZE, CubeData=data, ColorSpace=SRGB)
-        out = bytearray(w * h * 4)
-        self.context.render_toBitmap_rowBytes_bounds_format_colorSpace_(image, out, w * 4, area, BGRA, SRGB)
-        return np.frombuffer(out, np.uint8).reshape(h, w, 4)
+        return render(image, w, h)

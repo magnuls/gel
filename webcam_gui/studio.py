@@ -98,7 +98,7 @@ class Studio(QObject):
                 parts.mkdir()
                 if self.engine.raw_size:
                     w, h = self.engine.raw_size
-                    self.engine.clean = (h, w)
+                    self.engine.clean = (w, h)
                     files.append(("clean", parts / "Camera.mp4", (w, h, p["fps"]), False))
                 self.mixer.separate(parts)
             for key, path, (w, h, fps), vertical in files:

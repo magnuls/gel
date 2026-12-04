@@ -9,7 +9,7 @@ from PyQt6.QtCore import QThread, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QImage, QPainter
 
 from .camera_preview import Capture
-from .pipeline import Pipeline
+from .pipeline import Pipeline, fill, render
 from .scene import Media, blank, draw_layers, paint_back, wrap
 from .store import current_profile, current_scene
 
@@ -213,12 +213,10 @@ class Engine(QThread):
                     note = capture.error if capture else ""
                     raw = capture.latest if capture else None
                     if raw is not None:
-                        self.raw_size = raw.shape[1], raw.shape[0]
+                        size = raw.extent().size
+                        self.raw_size = int(size.width), int(size.height)
                         if total % 20 == 0 and "window" in self.wants:
-                            half = min(raw.shape[1], raw.shape[0] * 3 // 4) // 2
-                            middle = raw.shape[1] // 2
-                            small = cv2.resize(raw[:, middle - half:middle + half], (72, 96), interpolation=cv2.INTER_AREA)
-                            self.thumbnail = cv2.cvtColor(small, cv2.COLOR_BGR2RGB)
+                            self.thumbnail = cv2.cvtColor(render(fill(raw, 72, 96), 72, 96), cv2.COLOR_BGRA2RGB)
                     if device and (device_size != (w, h, fps) or "virtual" not in self.wants):
                         device.close()
                         device = None
@@ -238,8 +236,8 @@ class Engine(QThread):
                         targets = dict(self.encoders)
                     for key, encoder in targets.items():
                         if key == "clean":
-                            if raw is not None and raw.shape[:2] == self.clean:
-                                encoder.push_video(cv2.cvtColor(raw, cv2.COLOR_BGR2BGRA))
+                            if raw is not None and self.raw_size == self.clean:
+                                encoder.push_video(render(raw, *self.clean))
                         else:
                             encoder.push_video(frame)
                     if fresh and self.wants & {"window", "widget"}:
