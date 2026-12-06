@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dedede"/><stop offset="1" stop-color="#a9a9a9"/></linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b6470"/><stop offset="1" stop-color="#14171b"/></linearGradient>
+  </defs>
+  <rect id="Card" x="100" y="100" width="824" height="824" rx="186" fill="url(#card)"/>
+  <g id="Lens">
+    <circle cx="430" cy="545" r="262" fill="#1a1a1a"/>
+    <circle cx="430" cy="545" r="214" fill="#383838"/>
+    <circle cx="430" cy="545" r="176" fill="url(#glass)"/>
+    <circle cx="430" cy="545" r="84" fill="#0c0e10"/>
+    <circle cx="362" cy="470" r="36" fill="#ffffff" fill-opacity="0.88"/>
+  </g>
+  <g id="Gels">
+    <path id="Blue gel" d="M572 214 L748 214 Q770 214 770 236 L770 762 Q770 784 748 784 L572 784 Q550 784 550 762 L550 236 Q550 214 572 214 Z" fill="#2e86c9" fill-opacity="0.82" transform="rotate(-15 660 268)"/>
+    <path id="Rose gel" d="M572 214 L748 214 Q770 214 770 236 L770 762 Q770 784 748 784 L572 784 Q550 784 550 762 L550 236 Q550 214 572 214 Z" fill="#d2567c" fill-opacity="0.82" transform="rotate(0 660 268)"/>
+    <path id="Amber gel" d="M572 214 L748 214 Q770 214 770 236 L770 762 Q770 784 748 784 L572 784 Q550 784 550 762 L550 236 Q550 214 572 214 Z" fill="#f2a02a" fill-opacity="0.82" transform="rotate(15 660 268)"/>
+    <circle cx="660" cy="268" r="24" fill="#1a1a1a"/>
+    <circle cx="660" cy="268" r="10" fill="#dedede"/>
+  </g>
+</svg>
