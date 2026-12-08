@@ -54,7 +54,7 @@ class Preview(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         view = self.view()
-        p.fillRect(view, QColor(theme.WELL))
+        p.fillRect(view, QColor(theme.colors["WELL"]))
         if self.image:
             p.drawImage(view, self.image)
         else:
@@ -64,7 +64,7 @@ class Preview(QWidget):
             area = rect(layer, view.width(), view.height()).translated(view.topLeft())
             p.setPen(QPen(QColor("white"), 3))
             p.drawRect(area)
-            p.setPen(QPen(QColor(theme.INK), 1))
+            p.setPen(QPen(QColor("black"), 1))
             p.drawRect(area)
             p.setBrush(QColor("white"))
             p.drawRect(QRectF(area.right() - 6, area.bottom() - 6, 12, 12))
@@ -83,7 +83,7 @@ class Preview(QWidget):
             p.drawText(view, Qt.AlignmentFlag.AlignCenter, str(self.count))
         if self.studio.recording or self.studio.live:
             p.setBrush(Qt.BrushStyle.NoBrush)
-            p.setPen(QPen(QColor(theme.TALLY), 4))
+            p.setPen(QPen(QColor(theme.colors["TALLY"]), 4))
             p.drawRect(view.adjusted(2, 2, -2, -2))
 
     def part(self, event):
@@ -423,7 +423,6 @@ def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("Webcam Control")
     app.setStyle("Fusion")
-    app.setStyleSheet(theme.STYLE)
     app.setQuitOnLastWindowClosed(False)
     if send(["show"]) is not None:
         return 0
@@ -433,6 +432,7 @@ def main() -> int:
         if name:
             store.data["audio"]["tracks"].append(new_track("microphone", name))
             store.touch("audio")
+    theme.use(app, store.data["light"])
     studio = Studio(store)
     window = MainWindow(studio)
     window.resize(1240, 860)
@@ -444,7 +444,9 @@ def main() -> int:
         window.activateWindow()
 
     def follow(path):
-        if path == "widget.shown":
+        if path == "light":
+            theme.use(app, store.data["light"])
+        elif path == "widget.shown":
             widget.place() if store.data["widget"]["shown"] else widget.hide()
 
     studio.show_window.connect(reveal)

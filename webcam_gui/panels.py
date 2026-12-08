@@ -670,6 +670,7 @@ class Share(Page):
         self.past = self.hint("")
         self.section("This Mac")
         self.check("Show the desktop widget", "widget.shown")
+        self.check("Use light mode", "light")
         login = QCheckBox("Open when I log in")
         login.setChecked(AGENT.exists())
         login.toggled.connect(studio.set_login)

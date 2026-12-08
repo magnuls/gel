@@ -109,14 +109,14 @@ class DesktopWidget(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(theme.CARD))
+        p.setBrush(QColor(theme.colors["CARD"]))
         p.drawRoundedRect(QRectF(self.rect()), 18, 18)
         view = QRectF(12, 12, 296, 166)
         clip = QPainterPath()
         clip.addRoundedRect(view, 8, 8)
         p.setClipPath(clip)
-        p.fillRect(view, QColor(theme.WELL))
-        p.setPen(QColor(theme.INK))
+        p.fillRect(view, QColor(theme.colors["WELL"]))
+        p.setPen(QColor(theme.colors["INK"]))
         if self.image:
             scale = min(view.width() / self.image.width(), view.height() / self.image.height())
             w, h = self.image.width() * scale, self.image.height() * scale
