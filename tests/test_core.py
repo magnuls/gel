@@ -1,15 +1,21 @@
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
 
 import numpy as np
+from PyQt6.QtWidgets import QApplication, QCheckBox
 
 from webcam_gui import looks
 from webcam_gui.audio import Limiter, Spectral
+from webcam_gui.panels import Scenes
 from webcam_gui.pipeline import crop_rect
 from webcam_gui.scene import arrange, blank, draw_layers, import_obs, paint_back, wrap
-from webcam_gui.store import LOOK, Store, new_layer
+from webcam_gui.store import LOOK, Store, new_layer, new_scene
+from webcam_gui.studio import Studio
+
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
 
 class Core(unittest.TestCase):
@@ -74,6 +80,30 @@ class Core(unittest.TestCase):
         store.save()
         self.assertEqual(Store(self.path / "s.json").get("scene.framing.zoom"), 200)
         self.assertEqual((self.path / "s.json").stat().st_mode & 0o777, 0o600)
+
+    def test_layer_editor_follows_its_layer(self):
+        app = QApplication.instance() or QApplication([])
+        store = Store(self.path / "s.json")
+        page = Scenes(Studio(store))
+        page.add_layer("text")
+        store.step(True)
+        self.assertIsNone(page.selected)
+
+        page.add_layer("text")
+        page.add_layer("color")
+        first, second = store.scene["layers"]
+        page.select(second["id"])
+        store.scene["layers"].reverse()
+        store.touch("scene.layers")
+        self.assertEqual(page.index, 0)
+        page.findChildren(QCheckBox)[-1].setChecked(True)
+        self.assertEqual((first["hidden"], second["hidden"]), (False, True))
+
+        store.data["scenes"].append(new_scene("Empty"))
+        store.set("scene", 1)
+        self.assertIsNone(page.selected)
+        self.assertEqual(len(page.bound), page.base_bound)
+        app.processEvents()
 
     def test_damaged_settings_are_kept(self):
         (self.path / "s.json").write_text("{oops")

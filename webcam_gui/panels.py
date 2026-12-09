@@ -27,6 +27,7 @@ IMAGES = "Images (*.png *.jpg *.jpeg *.gif *.webp *.heic *.tiff)"
 def clear(layout):
     while item := layout.takeAt(0):
         if item.widget():
+            item.widget().blockSignals(True)
             item.widget().hide()
             item.widget().deleteLater()
         elif item.layout():
@@ -160,11 +161,14 @@ class Page(QWidget):
         (self.box if box is None else box).addLayout(line)
         return made
 
+    def ask_color(self, now):
+        color = QColorDialog.getColor(QColor(now or "#808080"), self, options=QColorDialog.ColorDialogOption.ShowAlphaChannel)
+        return color.name(QColor.NameFormat.HexArgb) if color.isValid() else ""
+
     def pick_color(self, path):
-        start = QColor(self.store.get(path) or "#808080")
-        color = QColorDialog.getColor(start, self, options=QColorDialog.ColorDialogOption.ShowAlphaChannel)
-        if color.isValid():
-            self.store.set(path, color.name(QColor.NameFormat.HexArgb))
+        color = self.ask_color(self.store.get(path))
+        if color:
+            self.store.set(path, color)
 
 
 class Picture(Page):
@@ -301,7 +305,7 @@ class Scenes(Page):
 
     def __init__(self, studio):
         super().__init__(studio, "Scene")
-        self.selected = None
+        self.selected, self.index = None, None
         self.name = QLineEdit()
         self.name.setAccessibleName("Scene name")
         self.name.editingFinished.connect(lambda: self.store.set("scene.name", self.name.text().strip() or "Scene"))
@@ -333,6 +337,9 @@ class Scenes(Page):
     def layer(self):
         return next((l for l in self.store.scene["layers"] if l["id"] == self.selected), None)
 
+    def position(self):
+        return next((i for i, l in enumerate(self.store.scene["layers"]) if l["id"] == self.selected), None)
+
     def edit(self, key, value):
         layer = self.layer()
         if layer and layer[key] != value:
@@ -343,9 +350,11 @@ class Scenes(Page):
     def refresh(self, path=""):
         if path and not path.startswith(("scene", "transition")):
             return
+        if self.selected and not self.layer():
+            self.select(None)
+        elif path in ("scene", "scenes") or self.position() != self.index:
+            self.build_editor()
         super().refresh(path)
-        if not hasattr(self, "editor"):
-            return
         self.plain.setVisible(self.store.scene["base"] == "color")
         if not self.name.hasFocus():
             self.name.setText(self.store.scene["name"])
@@ -362,8 +371,6 @@ class Scenes(Page):
                 if key == self.selected:
                     self.list.setCurrentItem(item)
             self.list.blockSignals(False)
-        if self.selected and not self.layer():
-            self.select(None)
 
     def reorder(self):
         order = [self.list.item(i).data(256) for i in range(self.list.count())][::-1]
@@ -372,6 +379,9 @@ class Scenes(Page):
         self.store.touch("scene.layers")
 
     def select(self, key):
+        focus = self.focusWidget()
+        if focus and self.layer():
+            focus.clearFocus()
         self.selected = key
         for i in range(self.list.count()):
             if self.list.item(i).data(256) == key:
@@ -384,10 +394,10 @@ class Scenes(Page):
     def build_editor(self):
         clear(self.editor)
         del self.bound[self.base_bound:]
-        layer = self.layer()
+        layer, index = self.layer(), self.position()
+        self.index = index
         if not layer:
             return
-        index = self.store.scene["layers"].index(layer)
         kind = layer["kind"]
         self.section("Edit " + layer["name"], self.editor)
         name = QLineEdit(layer["name"])
@@ -458,8 +468,9 @@ class Scenes(Page):
         self.editor.addLayout(row)
 
     def color(self, key):
-        index = self.store.scene["layers"].index(self.layer())
-        self.pick_color(f"scene.layers.{index}.{key}")
+        color = self.ask_color(self.layer()[key])
+        if color:
+            self.edit(key, color)
 
     def center(self):
         self.edit("x", 0.5)

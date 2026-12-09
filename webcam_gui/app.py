@@ -1,8 +1,9 @@
 import sys
+import traceback
 
 import AVFoundation
 import numpy as np
-from PyQt6.QtCore import QEvent, QObject, QPointF, QRectF, Qt, QTimer
+from PyQt6.QtCore import QEvent, QObject, QPointF, QRectF, Qt, QTimer, qCritical
 from PyQt6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from PyQt6.QtMultimedia import QMediaDevices
 from PyQt6.QtWidgets import (
@@ -122,10 +123,12 @@ class Preview(QWidget):
                 self.store.set("scene.framing.x", int(max(-100, min(100, start[0] - dx * 200 / zoom))))
                 self.store.set("scene.framing.y", int(max(-100, min(100, start[1] - dy * 200 / zoom))))
             return
-        self.store.remember("scene." + kind)
         self.guides = []
         if kind == "move":
             main = self.scenes.layer()
+            if not main or main["id"] not in start:
+                self.drag = None
+                return
             ox, oy = start[main["id"]]
             for axis, origin, size in (("x", ox, main["w"]), ("y", oy, main["h"])):
                 delta = dx if axis == "x" else dy
@@ -138,6 +141,7 @@ class Preview(QWidget):
                     dx = delta
                 else:
                     dy = delta
+        self.store.remember("scene." + kind)
         for layer in scene["layers"]:
             if layer["id"] in start:
                 a, b = start[layer["id"]]
@@ -434,6 +438,12 @@ def main() -> int:
             store.touch("audio")
     theme.use(app, store.data["light"])
     studio = Studio(store)
+
+    def caught(kind, error, trace):
+        qCritical("".join(traceback.format_exception(kind, error, trace)).encode())
+        studio.message.emit(f"Something went wrong, but the app is still running. {kind.__name__}: {error}")
+
+    sys.excepthook = caught
     window = MainWindow(studio)
     window.resize(1240, 860)
     widget = DesktopWidget(studio)
