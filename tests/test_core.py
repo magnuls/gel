@@ -3,14 +3,17 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import numpy as np
 from PyQt6.QtWidgets import QApplication, QCheckBox
 
 from webcam_gui import looks
+from webcam_gui.app import MainWindow
 from webcam_gui.audio import Limiter, Spectral
 from webcam_gui.panels import Scenes
-from webcam_gui.pipeline import crop_rect
+from webcam_gui.pipeline import crop_rect, render, solid
 from webcam_gui.scene import arrange, blank, draw_layers, import_obs, paint_back, wrap
 from webcam_gui.store import LOOK, Store, new_layer, new_scene
 from webcam_gui.studio import Studio
@@ -103,6 +106,30 @@ class Core(unittest.TestCase):
         store.set("scene", 1)
         self.assertIsNone(page.selected)
         self.assertEqual(len(page.bound), page.base_bound)
+        app.processEvents()
+
+    def test_filter_pictures_are_stills_and_stop_when_closed(self):
+        app = QApplication.instance() or QApplication([])
+        store = Store(self.path / "s.json")
+        studio = Studio(store)
+        window = MainWindow(studio)
+        window.show()
+        frame = solid("#808080", 640, 480)
+        studio.engine.captures[store.data["camera"]] = SimpleNamespace(latest=frame, error="")
+        with patch("webcam_gui.app.render", wraps=render) as drawn:
+            for _ in range(10):
+                window.tick()
+            self.assertEqual(drawn.call_count, 1)
+            self.assertIsNotNone(window.swatches["None"].image)
+            window.filters.click()
+            for _ in range(10):
+                window.tick()
+            self.assertFalse(window.strip.isVisible())
+            self.assertEqual(drawn.call_count, 1)
+            window.filters.click()
+            self.assertTrue(window.strip.isVisible())
+            self.assertEqual(drawn.call_count, 2)
+        window.hide()
         app.processEvents()
 
     def test_damaged_settings_are_kept(self):

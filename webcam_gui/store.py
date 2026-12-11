@@ -86,6 +86,7 @@ def defaults():
         "transition": "Fade",
         "gestures": False,
         "light": False,
+        "filters_open": True,
         "audio": {
             "tracks": [], "limiter": True, "eq": [0, 0, 0, 0], "monitor": "",
         },

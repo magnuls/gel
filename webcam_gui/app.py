@@ -16,6 +16,7 @@ from . import looks, theme
 from .camera_preview import cameras
 from .desktop_widget import DesktopWidget
 from .panels import Backdrop, FormDialog, Framing, Picture, Recordings, Scenes, Share, Sound, clear
+from .pipeline import fill, render
 from .remote import HotKeys, Remote, command_line, send
 from .scene import rect
 from .store import Store, new_track
@@ -200,6 +201,9 @@ class MainWindow(QMainWindow):
         self.scene_row.setSpacing(6)
         left.addLayout(self.scene_row)
 
+        self.filters = QPushButton()
+        self.filters.clicked.connect(lambda: self.store.set("filters_open", not self.store.data["filters_open"]))
+        left.addWidget(self.filters, 0, Qt.AlignmentFlag.AlignLeft)
         self.strip = QScrollArea(objectName="scroll")
         self.strip.setWidgetResizable(True)
         self.strip.setFixedHeight(144)
@@ -210,7 +214,7 @@ class MainWindow(QMainWindow):
         self.swatch_row.setSpacing(4)
         self.strip.setWidget(holder)
         left.addWidget(self.strip)
-        self.swatches = {}
+        self.swatches, self.still_in = {}, 3
 
         bar = QHBoxLayout()
         self.record = QPushButton("Record", objectName="record")
@@ -282,9 +286,13 @@ class MainWindow(QMainWindow):
             self.camera.clear()
             self.camera.addItems(names)
         self.camera.setCurrentText(chosen)
-        thumb = self.studio.engine.thumbnail
-        if thumb is not None:
-            base = thumb.astype(np.float32) / 255
+        capture = self.studio.engine.captures.get(chosen)
+        frame = capture.latest if capture else None
+        if not self.store.data["filters_open"] or not self.still_in or frame is None:
+            return
+        self.still_in -= 1
+        if not self.still_in:
+            base = render(fill(frame, 72, 96), 72, 96)[..., 2::-1].astype(np.float32) / 255
             for name, swatch in self.swatches.items():
                 picture = np.clip(looks.resolve(name, self.store.data["luts"])(base), 0, 1)
                 swatch.show_image(np.ascontiguousarray(picture * 255, np.uint8))
@@ -340,6 +348,14 @@ class MainWindow(QMainWindow):
             add.clicked.connect(self.add_lut)
             self.swatch_row.addWidget(add)
             self.swatch_row.addStretch()
+        if path in ("", "filters_open"):
+            self.strip.setVisible(data["filters_open"])
+            self.filters.setText("Hide filters" if data["filters_open"] else "Show filters")
+        if path == "camera":
+            self.still_in = 3
+        elif path in ("luts", "filters_open"):
+            self.still_in = 1
+            self.tick()
         self.mark()
 
     def mark(self):

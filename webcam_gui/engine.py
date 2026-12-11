@@ -9,7 +9,7 @@ from PyQt6.QtCore import QThread, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QImage, QPainter
 
 from .camera_preview import Capture
-from .pipeline import Pipeline, fill, render
+from .pipeline import Pipeline, render
 from .scene import Media, blank, draw_layers, paint_back, wrap
 from .store import current_profile, current_scene
 
@@ -33,7 +33,6 @@ class Engine(QThread):
         self.paused = False
         self.running = True
         self.virtual = False
-        self.thumbnail = None
         self.raw_size = None
         self.rate = 0.0
         self.captures = {}
@@ -166,7 +165,7 @@ class Engine(QThread):
         pipelines, device, device_size = {}, None, None
         last, card, old, changed_at, scene_key = None, None, None, 0.0, None
         message, ticks, second = "", 0, time.monotonic()
-        due, total, shown = second, 0, None
+        due, shown = second, None
         while self.running:
             started = time.monotonic()
             if not self.wants:
@@ -215,8 +214,6 @@ class Engine(QThread):
                     if raw is not None:
                         size = raw.extent().size
                         self.raw_size = int(size.width), int(size.height)
-                        if total % 20 == 0 and "window" in self.wants:
-                            self.thumbnail = cv2.cvtColor(render(fill(raw, 72, 96), 72, 96), cv2.COLOR_BGRA2RGB)
                     if device and (device_size != (w, h, fps) or "virtual" not in self.wants):
                         device.close()
                         device = None
@@ -250,7 +247,6 @@ class Engine(QThread):
                 message = note
                 self.status.emit(note)
             ticks += 1
-            total += 1
             if started - second >= 1:
                 self.rate, ticks, second = ticks / (started - second), 0, started
             due = max(due + 1 / fps, time.monotonic() - 1 / fps)
