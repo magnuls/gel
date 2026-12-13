@@ -553,7 +553,7 @@ class Scenes(Page):
             return
         if scenes:
             self.append(scenes)
-        self.studio.message.emit(f"Imported {len(scenes)} scenes." + (f" Skipped: {', '.join(skipped)}." if skipped else ""))
+        self.studio.message.emit(f"Imported {len(scenes)} scenes." + " Web pages and screens start hidden." + (f" Skipped: {', '.join(skipped)}." if skipped else ""))
 
 
 class Sound(Page):

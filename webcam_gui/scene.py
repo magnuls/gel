@@ -196,6 +196,10 @@ def arrange(layers, group, across, gap=0.02):
     return True
 
 
+def local(path):
+    return path if Path(path).is_absolute() else ""
+
+
 def import_obs(path):
     data = json.loads(Path(path).read_text())
     if not isinstance(data, dict) or "sources" not in data:
@@ -212,7 +216,7 @@ def import_obs(path):
             kind, s = inner.get("id", ""), inner.get("settings", {})
             extra = {"name": item["name"], "hidden": not item.get("visible", True)}
             if kind.startswith("image_source"):
-                layer = new_layer("image", path=s.get("file", ""), **extra)
+                layer = new_layer("image", path=local(s.get("file", "")), **extra)
             elif kind.startswith("text_"):
                 layer = new_layer("text", text=s.get("text", ""), **extra)
             elif kind.startswith("color_source"):
@@ -220,11 +224,11 @@ def import_obs(path):
                 rgb = f"#{n & 255:02x}{n >> 8 & 255:02x}{n >> 16 & 255:02x}"
                 layer = new_layer("color", color=rgb, **extra)
             elif kind.startswith("browser_source"):
-                layer = new_layer("web", path=s.get("url", ""), **extra)
+                layer = new_layer("web", path=s.get("url", ""), **{**extra, "hidden": True})
             elif kind.startswith("ffmpeg_source"):
-                layer = new_layer("video", path=s.get("local_file", ""), **extra)
+                layer = new_layer("video", path=local(s.get("local_file", "")), **extra)
             elif kind in ("screen_capture", "display_capture"):
-                layer = new_layer("screen", **extra)
+                layer = new_layer("screen", **{**extra, "hidden": True})
             elif "avcapture" in kind:
                 layer = new_layer("camera", path=s.get("device_name", ""), **extra)
             else:

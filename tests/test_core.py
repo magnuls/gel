@@ -148,6 +148,21 @@ class Core(unittest.TestCase):
         self.assertEqual(scenes[0]["layers"][0]["text"], "Hello")
         self.assertEqual(skipped, ["odd"])
 
+    def test_obs_import_cannot_reach_out(self):
+        path = self.path / "obs.json"
+        items = [
+            ("browser_source", {"url": "https://example.com"}), ("screen_capture", {}),
+            ("ffmpeg_source", {"local_file": "http://example.com/a.mp4"}), ("image_source", {"file": "concat:/a|/b"}),
+            ("image_source_2", {"file": "/tmp/a.png"}),
+        ]
+        path.write_text(json.dumps({"sources": [
+            *({"id": kind, "name": kind, "settings": s} for kind, s in items),
+            {"id": "scene", "name": "Main", "settings": {"items": [{"name": kind} for kind, _ in items]}},
+        ]}))
+        layers = import_obs(path)[0][0]["layers"]
+        self.assertEqual([l["hidden"] for l in layers], [True, True, False, False, False])
+        self.assertEqual([l["path"] for l in layers[2:]], ["", "", "/tmp/a.png"])
+
     def test_sound_passes_through_cleanly(self):
         t = np.arange(48000) / 48000
         tone = np.repeat((np.sin(2 * np.pi * 440 * t) * 0.5)[:, None], 2, 1).astype(np.float32)
