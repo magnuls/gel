@@ -9,7 +9,7 @@ from PyQt6.QtGui import QColor
 from PyQt6.QtMultimedia import QMediaDevices, QWindowCapture
 from PyQt6.QtWidgets import (
     QCheckBox, QColorDialog, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
-    QListWidget, QListWidgetItem, QMenu, QPlainTextEdit, QPushButton, QSpinBox, QVBoxLayout, QWidget,
+    QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit, QPushButton, QSpinBox, QVBoxLayout, QWidget,
 )
 
 from .camera_preview import cameras
@@ -718,7 +718,7 @@ class Share(Page):
 
     def add(self):
         servers = {
-            "Twitch": "rtmp://live.twitch.tv/app", "YouTube": "rtmp://a.rtmp.youtube.com/live2",
+            "Twitch": "rtmps://live.twitch.tv:443/app", "YouTube": "rtmps://a.rtmps.youtube.com:443/live2",
             "Facebook": "rtmps://live-api-s.facebook.com:443/rtmp", "Other": "",
         }
         place = QComboBox()
@@ -729,15 +729,22 @@ class Share(Page):
         dialog = FormDialog(self, "Add a stream", (("Place", place), ("Server", url), ("Stream key", key), ("", vertical)))
         if not dialog.exec():
             return
-        if not url.text().startswith(("rtmp://", "rtmps://", "srt://")):
-            self.studio.message.emit("The server must start with rtmp://, rtmps:// or srt://.")
+        server = url.text().strip()
+        if not server.startswith(("rtmp://", "rtmps://")):
+            self.studio.message.emit("The server must start with rtmps:// or rtmp://.")
+            return
+        if server.startswith("rtmp://") and QMessageBox.warning(
+            self, "Not encrypted",
+            "This server address is not encrypted, so others on the network could read your stream key. Use an rtmps:// address if you can.",
+            QMessageBox.StandardButton.Ignore | QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Cancel,
+        ) != QMessageBox.StandardButton.Ignore:
             return
         taken = {s["name"] for s in self.store.data["streams"]}
         name = place.currentText()
         while name in taken:
             name += " 2"
         self.store.data["streams"].append({
-            "name": name, "url": url.text().strip(), "key": key.text().strip(), "on": True, "vertical": vertical.isChecked(),
+            "name": name, "url": server, "key": key.text().strip(), "on": True, "vertical": vertical.isChecked(),
         })
         self.store.touch("streams")
 
