@@ -10,7 +10,7 @@ from PyQt6.QtCore import QObject, QTimer, pyqtSignal
 from .audio import Mixer
 from .engine import Engine
 from .looks import filter_names
-from .outputs import Encoder
+from .outputs import HELPER, Encoder
 from .sources import Sources
 
 AGENT = Path.home() / "Library" / "LaunchAgents" / "local.magnus.webcam-control.plist"
@@ -150,12 +150,16 @@ class Studio(QObject):
             self.message.emit("Add a place to stream to in Share, then go live.")
             self.state.emit()
             return
+        if not HELPER.exists():
+            self.message.emit("Run ./launcher/build.sh once, then go live.")
+            self.state.emit()
+            return
         p = self.store.profile
         self.engine.want("live", True)
         for stream in chosen:
             target = stream["url"].rstrip("/") + ("/" + stream["key"] if stream["key"] else "")
             encoder = Encoder(target, p["width"], p["height"], p["fps"], self.store.data["bitrate"],
-                              live=True, vertical=stream.get("vertical", False), secret=stream["key"])
+                              live=True, vertical=stream.get("vertical", False))
             self.engine.add_encoder("live:" + stream["name"], encoder)
             self.live[stream["name"]] = (encoder, time.time())
         self.state.emit()

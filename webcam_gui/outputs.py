@@ -4,19 +4,21 @@ import shutil
 import subprocess
 import threading
 import time
+from pathlib import Path
 
-FFMPEG = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
+HELPER = Path("/Applications/Webcam Control.app/Contents/MacOS/helper")
+FFMPEG = ([str(HELPER), "run"] if HELPER.exists() else []) + [shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"]
 RATE = 48000
 FRAME_BYTES = 4
 
 
 class Encoder:
-    def __init__(self, target, w, h, fps, bitrate, live=False, vertical=False, secret=""):
-        self.fps, self.secret = fps, secret
+    def __init__(self, target, w, h, fps, bitrate, live=False, vertical=False):
+        self.fps = fps
         self.error = ""
         audio_read, self.audio_fd = os.pipe()
         command = [
-            FFMPEG, "-hide_banner", "-loglevel", "error", "-y",
+            *FFMPEG, "-hide_banner", "-loglevel", "error", "-y",
             "-f", "rawvideo", "-pix_fmt", "bgra", "-s", f"{w}x{h}", "-r", str(fps), "-i", "pipe:0",
             "-probesize", "32", "-analyzeduration", "0",
             "-f", "s16le", "-ar", str(RATE), "-ac", "2", "-i", f"pipe:{audio_read}",
@@ -28,12 +30,26 @@ class Encoder:
             "-c:v", "h264_videotoolbox", "-b:v", f"{bitrate}k", "-g", str(fps * 2),
             "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
         ]
-        command += ["-f", "flv", target] if live else ["-movflags", "+faststart", target]
+        if live:
+            command += ["-f", "flv", "-flvflags", "no_duration_filesize", "-flush_packets", "1", "pipe:1"]
+        else:
+            command += ["-movflags", "+faststart", target]
         self.process = subprocess.Popen(
-            command, stdin=subprocess.PIPE, stderr=subprocess.PIPE, stdout=subprocess.DEVNULL,
+            command, stdin=subprocess.PIPE, stderr=subprocess.PIPE, stdout=subprocess.PIPE if live else subprocess.DEVNULL,
             pass_fds=(audio_read,),
         )
         os.close(audio_read)
+        self.relay = None
+        if live:
+            address_read, address_write = os.pipe()
+            os.write(address_write, target.encode())
+            os.close(address_write)
+            self.relay = subprocess.Popen(
+                [str(HELPER), "run", str(HELPER), "relay", str(address_read)],
+                stdin=self.process.stdout, stderr=subprocess.PIPE, stdout=subprocess.DEVNULL, pass_fds=(address_read,),
+            )
+            os.close(address_read)
+            self.process.stdout.close()
         self.video, self.audio = queue.Queue(maxsize=8), queue.Queue(maxsize=400)
         self.started = time.monotonic()
         self.frames = self.samples = 0
@@ -41,7 +57,7 @@ class Encoder:
         for work, args in (
             (self._pump, (self.video, self.process.stdin.fileno())),
             (self._pump, (self.audio, self.audio_fd)),
-            (self._errors, ()),
+            *((self._errors, (p,)) for p in (self.relay, self.process) if p),
         ):
             threading.Thread(target=work, args=args, daemon=True).start()
 
@@ -65,10 +81,10 @@ class Encoder:
             except OSError:
                 pass
 
-    def _errors(self):
-        for line in self.process.stderr:
-            text = line.decode(errors="replace").strip()
-            self.error = text.replace(self.secret, "[key]") if self.secret else text
+    def _errors(self, process):
+        for line in process.stderr:
+            if process is self.relay or not (self.relay and self.error):
+                self.error = line.decode(errors="replace").strip()
 
     @property
     def alive(self):
@@ -107,17 +123,19 @@ class Encoder:
                 except queue.Full:
                     if not self.alive:
                         source.get_nowait()
-        try:
-            self.process.wait(20)
-        except subprocess.TimeoutExpired:
-            self.process.kill()
-            self.error = "The encoder stopped responding."
-        return self.process.returncode == 0
+        ok = True
+        for process in filter(None, (self.process, self.relay)):
+            try:
+                ok = process.wait(20) == 0 and ok
+            except subprocess.TimeoutExpired:
+                process.kill()
+                self.error, ok = "The encoder stopped responding.", False
+        return ok
 
 
 def trim(source, start, end, target):
     done = subprocess.run(
-        [FFMPEG, "-hide_banner", "-loglevel", "error", "-n", "-ss", str(start), "-to", str(end),
+        [*FFMPEG, "-hide_banner", "-loglevel", "error", "-n", "-ss", str(start), "-to", str(end),
          "-i", source, "-c:v", "h264_videotoolbox", "-b:v", "8000k", "-c:a", "aac", target],
         capture_output=True, text=True,
     )
