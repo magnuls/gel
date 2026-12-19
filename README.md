@@ -33,7 +33,8 @@ Settings live in `~/Library/Application Support/Webcam Control`. Tests:
 
 ## Setup
 
-Needs `ffmpeg` (`brew install ffmpeg`) for recording and streaming.
+Needs `ffmpeg` (`brew install ffmpeg`) for recording and streaming, and Python 3.14 from
+python.org. Streaming also needs the app built once with `./launcher/build.sh`.
 
 ```sh
 python3 -m venv .venv
@@ -49,10 +50,9 @@ clang -o vendor/uvc-util vendor/uvc-util-src/src/*.m -framework Foundation -fram
 The easy ways:
 
 - **Double-click "Webcam Control"** in `/Applications` (also findable via
-  Spotlight/Launchpad). It's a tiny native launcher around this project's
-  venv Python, so code changes here take effect on the next launch — nothing
-  to rebuild.
-- **`./run.sh`** from this directory.
+  Spotlight/Launchpad). Everything it runs is inside the app, so after a code
+  change run `./launcher/build.sh` (takes a few seconds).
+- **`./run.sh`** from this directory runs the code as is, good for trying changes.
 
 Or manually:
 
@@ -65,11 +65,9 @@ System Settings → Privacy & Security → Camera as **Webcam Control** (or as y
 if you use `run.sh`). If the prompt
 never appears, run `tccutil reset Camera local.magnus.webcam-control` and relaunch.
 
-If the app bundle is ever missing (new machine, deleted from /Applications),
-recreate it: make `Contents/Info.plist` (with `NSCameraUsageDescription` and
-`NSMicrophoneUsageDescription`), then run `./launcher/build.sh`. The launcher runs Python inside
-the app itself. A plain shell script doesn't work there: macOS opens it under Rosetta and
-never asks for the camera. Rebuilding it means allowing the camera again.
+`./launcher/build.sh` makes the whole app from scratch: icon, Python, packages and code. Every
+build is a new signature, so macOS asks for the camera again. If anything inside the app gets
+changed after that it won't open, that way nothing else can borrow its camera permission.
 
 ## Different camera?
 
