@@ -1,4 +1,4 @@
-# Webcam Control GUI
+# Gel
 
 I have a shit webcam and needed a free gui so I made this...
 A simple desktop app for controlling a UVC webcam on macOS:
@@ -64,7 +64,7 @@ codesign --force --deep --sign - \
 
 The easy ways:
 
-- **Double-click "Webcam Control"** in `/Applications` (also findable via
+- **Double-click "Gel"** in `/Applications` (also findable via
   Spotlight/Launchpad). Everything it runs is inside the app, so after a code
   change run `./launcher/build.sh` (takes a few seconds).
 - **`./run.sh`** from this directory runs the code as is, good for trying changes.
@@ -76,7 +76,7 @@ Or manually:
 ```
 
 macOS will ask for camera permission on first launch; the app shows up in
-System Settings → Privacy & Security → Camera as **Webcam Control** (or as your terminal
+System Settings → Privacy & Security → Camera as **Gel** (or as your terminal
 if you use `run.sh`). If the prompt
 never appears, run `tccutil reset Camera local.magnus.webcam-control` and relaunch.
 

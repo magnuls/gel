@@ -37,7 +37,7 @@ class DesktopWidget(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)
-        self.setWindowTitle("Webcam Control widget")
+        self.setWindowTitle("Gel widget")
         self.setMouseTracking(True)
         self.image, self.held, self.pull, self.wide, self.count = None, None, None, None, 0
         layout = QVBoxLayout(self)
@@ -152,7 +152,7 @@ class DesktopWidget(QWidget):
         for bundle, name in sorted({**widget["apps"], **running}.items(), key=lambda pair: pair[1].lower()):
             tick(apps, name, bundle in widget["apps"], lambda on, b=bundle, n=name: self.pick_app(b, n, on))
         menu.addSeparator()
-        menu.addAction("Open Webcam Control", self.studio.show_window.emit)
+        menu.addAction("Open Gel", self.studio.show_window.emit)
         menu.exec(event.globalPos())
 
     def toggle_watch(self, on):

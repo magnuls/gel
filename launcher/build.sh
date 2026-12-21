@@ -1,11 +1,11 @@
 #!/bin/sh
 set -e
 cd "$(dirname "$0")/.."
-app="/Applications/Webcam Control.app"
+app="/Applications/Gel.app"
 framework="/Library/Frameworks/Python.framework/Versions/3.14"
-stage="$(mktemp -d /Applications/.webcam-control.XXXXXX)"
+stage="$(mktemp -d /Applications/.gel.XXXXXX)"
 trap 'rm -rf "${stage:?}"' EXIT
-new="$stage/Webcam Control.app"
+new="$stage/Gel.app"
 res="$new/Contents/Resources"
 icons="$stage/AppIcon.iconset"
 mkdir -p "$icons" "$new/Contents/MacOS" "$res/app/vendor" "$res/python/lib" "$res/packages"
@@ -50,7 +50,7 @@ done
 .venv/bin/python -m compileall -q -j 0 --invalidation-mode unchecked-hash -s "$res" "$res/app" "$res/packages" "$res/python/lib/python3.14"
 
 clang -arch arm64 -O2 -Wall -I"$framework/include/python3.14" -framework CoreFoundation -framework Security \
-    -o "$new/Contents/MacOS/webcam-control" launcher/main.c
+    -o "$new/Contents/MacOS/Gel" launcher/main.c
 clang -arch arm64 -O2 -Wall -I/opt/homebrew/include -o "$new/Contents/MacOS/helper" launcher/helper.c
 codesign --force --options runtime --entitlements launcher/helper.entitlements --sign - "$new/Contents/MacOS/helper"
 codesign --force --options runtime --entitlements launcher/app.entitlements --sign - "$new"

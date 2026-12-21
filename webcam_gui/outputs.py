@@ -6,7 +6,7 @@ import threading
 import time
 from pathlib import Path
 
-HELPER = Path("/Applications/Webcam Control.app/Contents/MacOS/helper")
+HELPER = Path("/Applications/Gel.app/Contents/MacOS/helper")
 FFMPEG = ([str(HELPER), "run"] if HELPER.exists() else []) + [shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"]
 RATE = 48000
 FRAME_BYTES = 4

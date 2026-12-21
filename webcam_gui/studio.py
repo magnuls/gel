@@ -207,7 +207,7 @@ class Studio(QObject):
             AGENT.parent.mkdir(exist_ok=True)
             AGENT.write_bytes(plistlib.dumps({
                 "Label": "local.magnus.webcam-control", "RunAtLoad": True,
-                "ProgramArguments": ["/usr/bin/open", "-g", "-a", "Webcam Control", "--args", "--quiet"],
+                "ProgramArguments": ["/usr/bin/open", "-g", "-a", "Gel", "--args", "--quiet"],
             }))
         else:
             AGENT.unlink(missing_ok=True)

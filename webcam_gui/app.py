@@ -167,7 +167,7 @@ class MainWindow(QMainWindow):
     def __init__(self, studio):
         super().__init__()
         self.studio, self.store = studio, studio.store
-        self.setWindowTitle("Webcam Control")
+        self.setWindowTitle("Gel")
         self.setAcceptDrops(True)
         root = QWidget(objectName="root")
         self.setCentralWidget(root)
@@ -441,7 +441,7 @@ def main() -> int:
     if len(sys.argv) > 1 and sys.argv[1] == "ctl":
         return command_line(sys.argv[2:])
     app = QApplication(sys.argv)
-    app.setApplicationName("Webcam Control")
+    app.setApplicationName("Gel")
     app.setStyle("Fusion")
     app.setQuitOnLastWindowClosed(False)
     if send(["show"]) is not None:
@@ -485,7 +485,7 @@ def main() -> int:
     tray = QSystemTrayIcon(tray_icon())
     menu = QMenu()
     for text, call in (
-        ("Open Webcam Control", reveal), ("Record or stop", studio.toggle_record), ("Pause or resume", studio.toggle_pause),
+        ("Open Gel", reveal), ("Record or stop", studio.toggle_record), ("Pause or resume", studio.toggle_pause),
         ("Use in other apps", studio.toggle_virtual),
         ("Show or hide the widget", lambda: store.set("widget.shown", not store.data["widget"]["shown"])), ("Quit", app.quit),
     ):
@@ -512,7 +512,7 @@ def main() -> int:
             studio.engine.start()
             ask(AVFoundation.AVMediaTypeAudio)
         else:
-            studio.message.emit("Camera access is off. Turn on Webcam Control in System Settings, Privacy & Security, Camera.")
+            studio.message.emit("Camera access is off. Turn on Gel in System Settings, Privacy & Security, Camera.")
 
     waiting = QTimer(interval=500)
     waiting.timeout.connect(wait_for_camera)

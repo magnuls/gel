@@ -41,7 +41,7 @@ def command_line(args):
         return 0
     reply = send(args)
     if reply is None:
-        print("Webcam Control is not running. Open it first.", file=sys.stderr)
+        print("Gel is not running. Open it first.", file=sys.stderr)
         return 1
     print(reply)
     return 1 if reply.startswith("Error") else 0

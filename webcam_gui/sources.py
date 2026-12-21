@@ -90,7 +90,7 @@ class Sources(QObject):
         if any(kind != "web" for kind, _ in needed) and not Quartz.CGPreflightScreenCaptureAccess():
             Quartz.CGRequestScreenCaptureAccess()
             self.engine.status.emit(
-                "The screen can't be shown yet. Turn on Webcam Control in System Settings, Privacy & Security, "
+                "The screen can't be shown yet. Turn on Gel in System Settings, Privacy & Security, "
                 "Screen & System Audio Recording, then reopen it. If it is already on, remove it from the list and add it again."
             )
         for key in [k for k in self.live if k not in needed]:

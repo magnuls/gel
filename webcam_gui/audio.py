@@ -117,7 +117,7 @@ class Microphone(Track):
         device = next((d for d in QMediaDevices.audioInputs() if d.description() == info["name"]), None)
         self.source = None
         if AVFoundation.AVCaptureDevice.authorizationStatusForMediaType_(AVFoundation.AVMediaTypeAudio) != 3:
-            self.error = "Turn on Webcam Control in Privacy & Security, Microphone, then reopen"
+            self.error = "Turn on Gel in Privacy & Security, Microphone, then reopen"
             return
         if device is None:
             self.error = "Not connected"

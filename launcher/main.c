@@ -11,7 +11,7 @@ extern char **environ;
 
 static int fail(CFStringRef reason) {
     CFShow(reason);
-    CFUserNotificationDisplayNotice(0, kCFUserNotificationStopAlertLevel, NULL, NULL, NULL, CFSTR("Webcam Control did not open"), reason, NULL);
+    CFUserNotificationDisplayNotice(0, kCFUserNotificationStopAlertLevel, NULL, NULL, NULL, CFSTR("Gel did not open"), reason, NULL);
     return 1;
 }
 
