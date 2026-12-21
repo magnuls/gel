@@ -43,6 +43,18 @@ python3 -m venv .venv
 # Build the vendored uvc-util binary (one-time):
 git clone https://github.com/jtfrey/uvc-util vendor/uvc-util-src
 clang -o vendor/uvc-util vendor/uvc-util-src/src/*.m -framework Foundation -framework IOKit
+
+# Let Python ask for camera access (one-time, redo after reinstalling Python).
+# The venv python re-execs the framework's Python.app, so the usage string must
+# live in *that* bundle's Info.plist or Qt reports "Camera permission denied"
+# without ever prompting macOS:
+sudo plutil -insert NSCameraUsageDescription \
+  -string "Shows the live preview from your webcam." \
+  /Library/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/Info.plist
+# Editing the plist breaks Python.app's hardened-runtime signature and macOS will
+# then SIGKILL every python run (exit 137). Re-sign it ad hoc right after:
+codesign --force --deep --sign - \
+  /Library/Frameworks/Python.framework/Versions/3.14/Resources/Python.app
 ```
 
 ## Run
