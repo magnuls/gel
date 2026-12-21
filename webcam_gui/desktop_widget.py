@@ -30,6 +30,20 @@ def measure(widget, width=None):
     return width, tall + (96 if buttons else 0), QRectF(edge, edge, across, tall)
 
 
+def stay_inactive(widget):
+    window = objc.objc_object(c_void_p=int(widget.winId())).window()
+    window.setStyleMask_(window.styleMask() | AppKit.NSWindowStyleMaskNonactivatingPanel)
+    if window.respondsToSelector_("_setPreventsActivation:"):
+        window._setPreventsActivation_(True)
+    return window
+
+
+def pop_up(menu, spot):
+    for each in (menu, *menu.findChildren(QMenu)):
+        stay_inactive(each)
+    menu.exec(spot)
+
+
 class DesktopWidget(QWidget):
     def __init__(self, studio):
         super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.Tool | Qt.WindowType.WindowDoesNotAcceptFocus)
@@ -97,7 +111,7 @@ class DesktopWidget(QWidget):
         widget = self.store.data["widget"]
         key = level_key(widget, self.front)
         desktop = key == Quartz.kCGDesktopIconWindowLevelKey
-        window = objc.objc_object(c_void_p=int(self.winId())).window()
+        window = stay_inactive(self)
         window.setLevel_(Quartz.CGWindowLevelForKey(key) + desktop)
         window.setCollectionBehavior_(1 | 64 | (16 if desktop else 256))
         window.setHidesOnDeactivate_(False)
@@ -153,7 +167,7 @@ class DesktopWidget(QWidget):
             tick(apps, name, bundle in widget["apps"], lambda on, b=bundle, n=name: self.pick_app(b, n, on))
         menu.addSeparator()
         menu.addAction("Open Gel", self.studio.show_window.emit)
-        menu.exec(event.globalPos())
+        pop_up(menu, event.globalPos())
 
     def toggle_watch(self, on):
         self.studio.engine.want("widget", on)
@@ -198,13 +212,13 @@ class DesktopWidget(QWidget):
         menu = QMenu(self)
         for i, scene in enumerate(self.store.data["scenes"]):
             menu.addAction(scene["name"], lambda i=i: self.studio.pick_scene(i))
-        menu.exec(self.scene.mapToGlobal(QPoint(0, self.scene.height())))
+        pop_up(menu, self.scene.mapToGlobal(QPoint(0, self.scene.height())))
 
     def filter_menu(self):
         menu = QMenu(self)
         for name in filter_names(self.store.data["luts"]):
             menu.addAction(name, lambda n=name: self.store.set("look.filter", n))
-        menu.exec(self.filter.mapToGlobal(QPoint(0, self.filter.height())))
+        pop_up(menu, self.filter.mapToGlobal(QPoint(0, self.filter.height())))
 
     def paintEvent(self, event):
         p = QPainter(self)
