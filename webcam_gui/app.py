@@ -508,6 +508,7 @@ def main() -> int:
         if now == ALLOWED:
             waiting.stop()
             studio.message.emit("")
+            studio.sources.sync()
             studio.engine.start()
             ask(AVFoundation.AVMediaTypeAudio)
         else:

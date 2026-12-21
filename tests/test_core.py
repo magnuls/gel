@@ -132,6 +132,22 @@ class Core(unittest.TestCase):
         window.hide()
         app.processEvents()
 
+    def test_blocked_screen_says_why(self):
+        app = QApplication.instance() or QApplication([])
+        store = Store(self.path / "s.json")
+        studio = Studio(store)
+        said = []
+        studio.message.connect(said.append)
+        store.scene["layers"].append(new_layer("screen"))
+        with patch("webcam_gui.sources.ScreenSource"), patch("webcam_gui.sources.Quartz") as quartz:
+            quartz.CGPreflightScreenCaptureAccess.return_value = True
+            studio.engine.want("window", True)
+            self.assertEqual(said, [])
+            quartz.CGPreflightScreenCaptureAccess.return_value = False
+            studio.sources.sync()
+            self.assertIn("Screen & System Audio Recording", said[0])
+        app.processEvents()
+
     def test_damaged_settings_are_kept(self):
         (self.path / "s.json").write_text("{oops")
         Store(self.path / "s.json")
