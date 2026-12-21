@@ -7,11 +7,15 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
+import Quartz
 from PyQt6.QtWidgets import QApplication, QCheckBox
+from PyQt6.QtCore import QPoint, QPointF, Qt
+from PyQt6.QtTest import QTest
 
 from webcam_gui import looks
 from webcam_gui.app import MainWindow
 from webcam_gui.audio import Limiter, Spectral
+from webcam_gui.desktop_widget import DesktopWidget, level_key, measure
 from webcam_gui.panels import Scenes
 from webcam_gui.pipeline import crop_rect, render, solid
 from webcam_gui.scene import arrange, blank, draw_layers, import_obs, paint_back, wrap
@@ -152,6 +156,45 @@ class Core(unittest.TestCase):
         (self.path / "s.json").write_text("{oops")
         Store(self.path / "s.json")
         self.assertTrue((self.path / "s.damaged.json").exists())
+
+    def test_old_settings_get_the_new_widget_options(self):
+        (self.path / "s.json").write_text(json.dumps({"widget": {"shown": False, "x": 5, "y": 6}}))
+        widget = Store(self.path / "s.json").data["widget"]
+        self.assertEqual((widget["shown"], widget["x"], widget["over"], widget["buttons"]), (False, 5, "Desktop", True))
+
+    def test_widget_shows_over_the_right_apps(self):
+        desktop, apps, top = Quartz.kCGDesktopIconWindowLevelKey, Quartz.kCGFloatingWindowLevelKey, Quartz.kCGStatusWindowLevelKey
+        for over, front, key in (
+            ("Desktop", "a", desktop), ("Everything", "b", top), ("Some apps", "a", apps), ("Some apps", "b", desktop),
+        ):
+            self.assertEqual(level_key({"over": over, "apps": {"a": "A"}}, front), key)
+
+    def test_widget_resizes_from_every_corner(self):
+        app = QApplication.instance() or QApplication([])
+        store = Store(self.path / "s.json")
+        widget = DesktopWidget(Studio(store))
+        for shape, buttons in (("Circle", False), ("Square", False), ("Wide", False), ("Wide", True), ("Circle", True)):
+            for right, down in ((0, 0), (1, 0), (0, 1), (1, 1)):
+                store.data["widget"].update(buttons=buttons, shape=shape, width=400)
+                widget.refresh()
+                widget.move(500, 200)
+                w, h = widget.width(), widget.height()
+                inset = round(w * 0.146) if shape == "Circle" and not buttons else 3
+                spot = QPoint(w - inset if right else inset, h - inset if down else inset)
+                slope = 9 / 16 if shape == "Wide" else 1
+                fixed = QPoint(500 if right else 500 + w, 200 if down else 200 + h)
+                with self.subTest(shape=shape, buttons=buttons, right=right, down=down):
+                    QTest.mousePress(widget, Qt.MouseButton.LeftButton, pos=spot)
+                    QTest.mouseMove(widget, spot + QPoint(80 if right else -80, round(80 * slope) * (1 if down else -1)))
+                    app.processEvents()
+                    QTest.mouseRelease(widget, Qt.MouseButton.LeftButton)
+                    self.assertAlmostEqual(widget.width(), 480, delta=1)
+                    self.assertEqual(store.data["widget"]["width"], widget.width())
+                    self.assertEqual(widget.pos() + QPoint(0 if right else widget.width(), 0 if down else widget.height()), fixed)
+        self.assertIsNone(widget.corner(QPointF(widget.width() / 2, widget.height() / 2)))
+        self.assertEqual(measure(store.data["widget"], 5)[0], 320)
+        self.assertEqual(measure({**store.data["widget"], "buttons": False}, 5)[0], 120)
+        self.assertEqual(measure({**store.data["widget"], "shape": "Wide"}, 320)[:2], (320, 262))
 
     def test_obs_import(self):
         path = self.path / "obs.json"

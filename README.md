@@ -24,7 +24,10 @@ Note: webcams have fixed apertures — no UVC camera exposes aperture control.
 - Recording (saved in `~/Movies/Webcam Control`), trimming, streaming to several places
 - "Use in other apps" sends the picture to Zoom etc as **OBS Virtual Camera** (OBS has to be
   installed with its camera extension turned on, but not running its own virtual camera)
-- Desktop widget: drag it anywhere, "Show me" turns the camera on
+- Desktop widget: drag it anywhere, "Show me" turns the camera on. Pull any corner to
+  resize it. Right-click it to make it a circle or square, add a black border, show it over
+  everything or just some apps, drop the buttons, or hide it from screen capture (the Mac's own
+  screen recorder still sees it)
 
 Control it from Shortcuts, a Stream Deck or a script: `./run.sh ctl help`
 

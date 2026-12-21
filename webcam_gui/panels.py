@@ -14,6 +14,7 @@ from PyQt6.QtWidgets import (
 
 from .camera_preview import cameras
 from .control_panel import ControlPanel
+from .desktop_widget import OVER, SHAPES
 from .outputs import trim
 from .scene import arrange, import_obs
 from .store import LOOK, new_layer, new_scene, new_track
@@ -681,6 +682,12 @@ class Share(Page):
         self.past = self.hint("")
         self.section("This Mac")
         self.check("Show the desktop widget", "widget.shown")
+        self.choice("Show it over", "widget.over", list(OVER), names=list(OVER.values()))
+        self.choice("Shape", "widget.shape", SHAPES)
+        self.check("Black border on the widget", "widget.border")
+        self.check("Show buttons on the widget", "widget.buttons")
+        self.check("Hide the widget from screen capture", "widget.private")
+        self.hint("Drag any corner of the widget to resize it. Right-click the widget to choose which apps it shows over. Hiding works for screenshots and most live capture. The Mac's own screen recorder still shows the widget.")
         self.check("Use light mode", "light")
         login = QCheckBox("Open when I log in")
         login.setChecked(AGENT.exists())

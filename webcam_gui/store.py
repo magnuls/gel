@@ -96,7 +96,10 @@ def defaults():
         "bitrate": 6000,
         "streams": [],
         "history": [],
-        "widget": {"shown": True, "x": None, "y": None},
+        "widget": {
+            "shown": True, "x": None, "y": None, "over": "Desktop", "apps": {}, "private": False, "buttons": True,
+            "width": 320, "shape": "Wide", "border": False,
+        },
     }
 
 
@@ -109,7 +112,9 @@ class Store(QObject):
         self.data = defaults()
         if self.path.exists():
             try:
-                self.data.update(json.loads(self.path.read_text()))
+                saved = json.loads(self.path.read_text())
+                saved["widget"] = {**self.data["widget"], **saved.get("widget", {})}
+                self.data.update(saved)
             except (ValueError, OSError):
                 self.path.replace(self.path.with_suffix(".damaged.json"))
         self.snapshot = copy.deepcopy(self.data)
