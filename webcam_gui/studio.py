@@ -59,6 +59,7 @@ class Studio(QObject):
         if self.counting:
             self.counting = 0
             self.counter.stop()
+            self.engine.want("record", False)
             self.count.emit(0)
             self.state.emit()
         elif self.recording:

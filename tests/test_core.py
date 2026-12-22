@@ -212,6 +212,15 @@ class Core(unittest.TestCase):
         video.release()
         return seen
 
+    def test_cancelled_countdown_lets_go_of_the_camera(self):
+        app = QApplication.instance() or QApplication([])
+        studio = Studio(Store(self.path / "s.json"))
+        studio.toggle_record()
+        self.assertIn("record", studio.engine.wants)
+        studio.toggle_record()
+        self.assertEqual((studio.engine.wants, studio.recording, studio.counter.isActive()), (set(), None, False))
+        app.processEvents()
+
     def test_trim_keeps_the_quality(self):
         source, target = self.path / "a.mp4", self.path / "b.mp4"
         subprocess.run([
