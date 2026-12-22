@@ -8,7 +8,7 @@ import CoreMedia
 import ScreenCaptureKit as SCK
 from Foundation import NSObject
 from PyQt6.QtCore import QObject, Qt, QTimer
-from PyQt6.QtMultimedia import QAudioFormat, QAudioSink, QAudioSource, QMediaDevices
+from PyQt6.QtMultimedia import QAudio, QAudioFormat, QAudioSink, QAudioSource, QMediaDevices
 
 RATE = 48000
 N = 1024
@@ -114,8 +114,17 @@ class Track:
 class Microphone(Track):
     def __init__(self, info):
         super().__init__(info)
-        device = next((d for d in QMediaDevices.audioInputs() if d.description() == info["name"]), None)
         self.source = None
+        self.open()
+
+    @property
+    def working(self):
+        return self.source is not None and self.source.state() != QAudio.State.StoppedState
+
+    def open(self):
+        self.stop()
+        self.source, self.error = None, ""
+        device = next((d for d in QMediaDevices.audioInputs() if d.description() == self.info["name"]), None)
         if AVFoundation.AVCaptureDevice.authorizationStatusForMediaType_(AVFoundation.AVMediaTypeAudio) != 3:
             self.error = "Turn on Gel in Privacy & Security, Microphone, then reopen"
             return
@@ -230,7 +239,15 @@ class Mixer(QObject):
         self.timer.setTimerType(Qt.TimerType.PreciseTimer)
         self.timer.timeout.connect(self.tick)
         store.changed.connect(self.sync)
+        self.devices = QMediaDevices(self)
+        self.devices.audioInputsChanged.connect(self.plugged)
         self.sync("audio")
+
+    def plugged(self):
+        names = [d.description() for d in QMediaDevices.audioInputs()]
+        for track in self.tracks.values():
+            if isinstance(track, Microphone) and not (track.working and track.info["name"] in names):
+                track.open()
 
     def sync(self, path):
         if not path.startswith(("audio", "wants")):

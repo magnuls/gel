@@ -325,6 +325,52 @@ class Core(unittest.TestCase):
         self.assertEqual(window.swatches["Rose"].actions(), [])
         app.processEvents()
 
+    def test_microphone_comes_back_and_silence_is_announced(self):
+        app = QApplication.instance() or QApplication([])
+        idle, stopped = audio.QAudio.State.IdleState, audio.QAudio.State.StoppedState
+        made = []
+
+        def source(*_):
+            made.append(SimpleNamespace(state=lambda: idle, stop=lambda: None, start=lambda: SimpleNamespace(
+                readyRead=SimpleNamespace(connect=lambda call: None))))
+            return made[-1]
+
+        device = SimpleNamespace(description=lambda: "Mic", maximumChannelCount=lambda: 1, isFormatSupported=lambda f: True)
+        plugged = []
+        with patch.object(audio, "QAudioSource", source), patch.object(audio, "AVFoundation") as av, \
+                patch.object(audio.QMediaDevices, "audioInputs", lambda: plugged):
+            av.AVCaptureDevice.authorizationStatusForMediaType_.return_value = 3
+            store = Store(self.path / "s.json")
+            store.data["audio"]["tracks"] = [audio_track := {"kind": "microphone", "name": "Mic"}]
+            studio = Studio(store)
+            said = []
+            studio.message.connect(said.append)
+            studio.engine.want("record", True)
+            studio.recording = {"folder": self.path, "start": time.monotonic()}
+            track = studio.mixer.tracks[("microphone", "Mic")]
+            studio._watch()
+            studio._watch()
+            self.assertEqual(said, ["No sound from Mic. Not connected."])
+            track.file = file = object()
+            plugged.append(device)
+            studio.mixer.plugged()
+            studio.mixer.plugged()
+            studio._watch()
+            self.assertEqual((len(made), track.error, said[-1]), (1, "", ""))
+            made[0].state = lambda: stopped
+            studio.mixer.plugged()
+            self.assertEqual(len(made), 2)
+            plugged.clear()
+            made[1].state = lambda: stopped
+            studio.mixer.plugged()
+            studio._watch()
+            self.assertEqual((track.error, said[-1]), ("Not connected", "No sound from Mic. Not connected."))
+            self.assertIs(track.file, file)
+            self.assertIs(track.info, audio_track)
+            track.file = studio.recording = None
+            studio.mixer.stop()
+        app.processEvents()
+
     def test_damaged_settings_are_kept(self):
         (self.path / "s.json").write_text("{oops")
         Store(self.path / "s.json")

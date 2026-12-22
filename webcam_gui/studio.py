@@ -33,6 +33,7 @@ class Studio(QObject):
         self.recording = None
         self.live = {}
         self.counting = 0
+        self.sound_note = ""
         self.ended.connect(self._ended)
         self.engine.status.connect(self.message)
         self.engine.virtual_changed.connect(lambda on: self.state.emit())
@@ -192,6 +193,13 @@ class Studio(QObject):
                 self._stop_record()
                 self.message.emit("The disk is nearly full, so recording stopped and was saved.")
             self.state.emit()
+        active = bool(self.recording or self.live)
+        silent = [f"No sound from {t.info['name'] or 'this Mac'}. {t.error}." for t in self.mixer.tracks.values()
+                  if t.error and t.error != "Starting"]
+        note = " ".join(silent) if active else ""
+        if active and note != self.sound_note:
+            self.message.emit(note)
+        self.sound_note = note
 
     def elapsed(self):
         if not self.recording:
