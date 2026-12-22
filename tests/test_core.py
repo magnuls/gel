@@ -221,6 +221,20 @@ class Core(unittest.TestCase):
         self.assertEqual((studio.engine.wants, studio.recording, studio.counter.isActive()), (set(), None, False))
         app.processEvents()
 
+    def test_recording_survives_a_size_change(self):
+        path = self.path / "a.mp4"
+        encoder = Encoder(str(path), 640, 360, 30, 8000)
+        for w, h in ((640, 360), (320, 180), (360, 640), (640, 360)):
+            encoder.started -= 0.5
+            encoder.push_video(np.full((h, w, 4), (10, 200, 30, 255), np.uint8))
+        encoder.push_audio(bytes(4))
+        self.assertTrue(encoder.close(), encoder.error)
+        seen = self.frames(path)
+        self.assertGreaterEqual(len(seen), 60)
+        for frame in seen:
+            self.assertGreater(frame[180, 320, 1], 170)
+        self.assertEqual({bool(f[180, 20, 1] < 40) for f in seen}, {True, False})
+
     def test_trim_keeps_the_quality(self):
         source, target = self.path / "a.mp4", self.path / "b.mp4"
         subprocess.run([

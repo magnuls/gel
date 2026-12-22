@@ -18,7 +18,7 @@ FRAME_BYTES = 4
 
 class Encoder:
     def __init__(self, target, w, h, fps, bitrate, live=False, vertical=False):
-        self.fps = fps
+        self.fps, self.size = fps, (w, h)
         self.error = ""
         audio_read, self.audio_fd = os.pipe()
         command = [
@@ -98,6 +98,13 @@ class Encoder:
         due = int((time.monotonic() - self.started) * self.fps) + 1 - self.frames
         if due < 1 or self.closed:
             return
+        w, h = self.size
+        if frame.shape[:2] != (h, w):
+            scale = min(w / frame.shape[1], h / frame.shape[0])
+            small = cv2.resize(frame, (max(1, int(frame.shape[1] * scale)), max(1, int(frame.shape[0] * scale))))
+            x, y = (w - small.shape[1]) // 2, (h - small.shape[0]) // 2
+            frame = np.zeros((h, w, 4), np.uint8)
+            frame[y:y + small.shape[0], x:x + small.shape[1]] = small
         try:
             self.video.put_nowait((frame, due))
             self.frames += due
