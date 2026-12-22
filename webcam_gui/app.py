@@ -1,10 +1,11 @@
 import sys
 import traceback
+from pathlib import Path
 
 import AVFoundation
 import numpy as np
 from PyQt6.QtCore import QEvent, QObject, QPointF, QRectF, Qt, QTimer, qCritical
-from PyQt6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
+from PyQt6.QtGui import QAction, QColor, QIcon, QPainter, QPen, QPixmap
 from PyQt6.QtMultimedia import QMediaDevices
 from PyQt6.QtWidgets import (
     QApplication, QButtonGroup, QComboBox, QFileDialog, QHBoxLayout, QLabel,
@@ -339,8 +340,13 @@ class MainWindow(QMainWindow):
         if path in ("", "luts"):
             clear(self.swatch_row)
             self.swatches = {}
-            for name in looks.filter_names(data["luts"]):
+            for name, lut in zip(looks.filter_names(data["luts"]), [None] * len(looks.FILTERS) + data["luts"]):
                 swatch = Swatch(name)
+                if lut:
+                    remove = QAction("Remove", swatch)
+                    remove.triggered.connect(lambda _, p=lut: self.remove_lut(p))
+                    swatch.addAction(remove)
+                    swatch.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
                 swatch.clicked.connect(lambda _, n=name: self.store.set("look.filter", n) or self.mark())
                 self.swatches[name] = swatch
                 self.swatch_row.addWidget(swatch)
@@ -383,9 +389,17 @@ class MainWindow(QMainWindow):
             except (ValueError, OSError) as e:
                 self.say(f"Could not add that LUT. {e}")
                 continue
-            if path not in self.store.data["luts"]:
-                self.store.data["luts"].append(path)
-                self.store.touch("luts")
+            luts, name = self.store.data["luts"], Path(path).stem
+            looks.forget(path)
+            luts[:] = [p for p in luts if p != path and (Path(p).stem != name or Path(p).exists())] + [path]
+            self.store.touch("luts")
+
+    def remove_lut(self, path):
+        self.store.data["luts"].remove(path)
+        looks.forget(path)
+        if self.store.data["look"]["filter"] == Path(path).stem:
+            self.store.set("look.filter", "None")
+        self.store.touch("luts")
 
     def dragEnterEvent(self, event):
         if any(u.toLocalFile().lower().endswith((".cube", ".3dl", ".lut")) for u in event.mimeData().urls()):

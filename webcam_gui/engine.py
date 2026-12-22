@@ -8,6 +8,7 @@ import pyvirtualcam
 from PyQt6.QtCore import QThread, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QImage, QPainter
 
+from . import looks
 from .camera_preview import Capture
 from .pipeline import Pipeline, render
 from .scene import Media, blank, draw_layers, paint_back, wrap
@@ -209,7 +210,7 @@ class Engine(QThread):
                         if old is None:
                             last = frame
                     capture = self.captures.get(state["camera"])
-                    note = capture.error if capture else ""
+                    note = (capture.error if capture else "") or looks.unreadable(state["look"]["filter"], state["luts"])
                     raw = capture.latest if capture else None
                     if raw is not None:
                         size = raw.extent().size

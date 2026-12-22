@@ -273,6 +273,25 @@ class Core(unittest.TestCase):
             encoder = Encoder("rtmps://example.invalid", 64, 64, 30, 6000, live=True)
         self.assertTrue(encoder.close(), encoder.error)
 
+    def test_lut_added_again_reaches_the_picture(self):
+        app = QApplication.instance() or QApplication([])
+        path = self.path / "Mine.cube"
+        store = Store(self.path / "s.json")
+        store.data["luts"].append(str(path))
+        store.set("look.filter", "Mine")
+        window, pipeline, raw = MainWindow(Studio(store)), Pipeline(), solid("#333333", 64, 36)
+
+        def red():
+            state = store.snapshot
+            scene = state["scenes"][0]
+            return pipeline.process(raw, 64, 36, state["look"], scene["framing"], scene["backdrop"], state["luts"], None, False)[18, 32, 2]
+
+        self.assertLess(red(), 70)
+        path.write_text("LUT_3D_SIZE 2\n" + "\n".join(f"{1 - r} {g} {b}" for b in (0, 1) for g in (0, 1) for r in (0, 1)))
+        window.load_luts([str(path)])
+        self.assertGreater(red(), 180)
+        app.processEvents()
+
     def test_trim_keeps_the_quality(self):
         source, target = self.path / "a.mp4", self.path / "b.mp4"
         subprocess.run([
@@ -281,6 +300,30 @@ class Core(unittest.TestCase):
         ], check=True)
         trim(str(source), 0, 2, str(target))
         self.assertGreater(target.stat().st_size, source.stat().st_size * 0.7)
+
+    def test_missing_lut_keeps_the_picture(self):
+        app = QApplication.instance() or QApplication([])
+        axis = (0, 1)
+        text = "LUT_3D_SIZE 2\n" + "\n".join(f"{1 - r} {g} {b}" for b in axis for g in axis for r in axis)
+        old, new = self.path / "Mine.cube", self.path / "new" / "Mine.cube"
+        new.parent.mkdir()
+        new.write_text(text)
+        store = Store(self.path / "s.json")
+        store.data["luts"].append(str(old))
+        store.set("look.filter", "Mine")
+        gray = np.full((1, 3), 0.2)
+        self.assertTrue((looks.resolve("Mine", store.data["luts"])(gray) == gray).all())
+        self.assertIn("Mine", looks.unreadable("Mine", store.data["luts"]))
+        window = MainWindow(Studio(store))
+        window.load_luts([str(new)])
+        self.assertEqual(store.data["luts"], [str(new)])
+        self.assertAlmostEqual(looks.resolve("Mine", store.data["luts"])(gray)[0, 0], 0.8)
+        self.assertEqual(looks.unreadable("Mine", store.data["luts"]), "")
+        window.swatches["Mine"].actions()[0].trigger()
+        self.assertEqual((store.data["luts"], store.data["look"]["filter"]), ([], "None"))
+        self.assertNotIn("Mine", window.swatches)
+        self.assertEqual(window.swatches["Rose"].actions(), [])
+        app.processEvents()
 
     def test_damaged_settings_are_kept(self):
         (self.path / "s.json").write_text("{oops")

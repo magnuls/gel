@@ -260,6 +260,6 @@ class Pipeline:
 
         if look["sharpness"]:
             image = apply(image, "CISharpenLuminance", Sharpness=look["sharpness"] / 60)
-        data = self.cached("look", [look, list(luts)], lambda: looks.cube(look, luts))
+        data = self.cached("look", [look, list(luts), looks.forgotten], lambda: looks.cube(look, luts))
         image = apply(image, "CIColorCubeWithColorSpace", CubeDimension=looks.SIZE, CubeData=data, ColorSpace=SRGB)
         return render(image, w, h)

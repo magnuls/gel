@@ -112,15 +112,36 @@ def load_lut(path):
     return table
 
 
-def resolve(name, luts, cache={}):
+loaded, forgotten = {}, 0
+
+
+def forget(path):
+    global forgotten
+    loaded.pop(path, None)
+    forgotten += 1
+
+
+def resolve(name, luts):
     if name in FILTERS:
         return FILTERS[name]
     for path in luts:
         if Path(path).stem == name:
-            if path not in cache:
-                cache[path] = load_lut(path)
-            return lambda c: sample(cache[path], c)
+            if path not in loaded:
+                try:
+                    loaded[path] = load_lut(path)
+                except (OSError, ValueError):
+                    loaded[path] = None
+            table = loaded[path]
+            if table is not None:
+                return lambda c: sample(table, c)
     return FILTERS["None"]
+
+
+def unreadable(name, luts):
+    tables = [loaded.get(p, "") for p in luts if Path(p).stem == name]
+    if name in FILTERS or not tables or any(t is not None for t in tables):
+        return ""
+    return f"The file for the {name} filter was moved or can't be read. Add it again, or right-click it to remove it."
 
 
 def grade(c, look, luts=()):
