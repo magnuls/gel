@@ -37,7 +37,7 @@ class Encoder:
         if live:
             command += ["-f", "flv", "-flvflags", "no_duration_filesize", "-flush_packets", "1", "pipe:1"]
         else:
-            command += ["-movflags", "+faststart", target]
+            command += ["-movflags", "+hybrid_fragmented", target]
         self.process = subprocess.Popen(
             command, stdin=subprocess.PIPE, stderr=subprocess.PIPE, stdout=subprocess.PIPE if live else subprocess.DEVNULL,
             pass_fds=(audio_read,),

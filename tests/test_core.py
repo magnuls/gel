@@ -235,6 +235,19 @@ class Core(unittest.TestCase):
             self.assertGreater(frame[180, 320, 1], 170)
         self.assertEqual({bool(f[180, 20, 1] < 40) for f in seen}, {True, False})
 
+    def test_killed_recording_still_plays(self):
+        path = self.path / "a.mp4"
+        encoder = Encoder(str(path), 640, 360, 30, 8000)
+        noise = np.random.default_rng(1).integers(0, 255, (360, 640, 4), np.uint8)
+        for _ in range(8):
+            encoder.started -= 1
+            encoder.push_video(noise)
+            encoder.push_audio(bytes(4))
+            time.sleep(0.15)
+        encoder.process.kill()
+        encoder.close()
+        self.assertGreater(len(self.frames(path)), 60)
+
     def test_trim_keeps_the_quality(self):
         source, target = self.path / "a.mp4", self.path / "b.mp4"
         subprocess.run([
