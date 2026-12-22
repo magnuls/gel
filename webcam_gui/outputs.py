@@ -6,8 +6,12 @@ import threading
 import time
 from pathlib import Path
 
+import cv2
+import numpy as np
+
 HELPER = Path("/Applications/Gel.app/Contents/MacOS/helper")
 FFMPEG = ([str(HELPER), "run"] if HELPER.exists() else []) + [shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"]
+CODEC = "h264_videotoolbox"
 RATE = 48000
 FRAME_BYTES = 4
 
@@ -27,7 +31,7 @@ class Encoder:
         if vertical and w > h:
             command += ["-vf", "crop=trunc(ih*9/16/2)*2:ih"]
         command += [
-            "-c:v", "h264_videotoolbox", "-b:v", f"{bitrate}k", "-g", str(fps * 2),
+            "-c:v", CODEC, "-b:v", f"{bitrate}k", "-g", str(fps * 2),
             "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
         ]
         if live:
@@ -134,9 +138,12 @@ class Encoder:
 
 
 def trim(source, start, end, target):
+    video = cv2.VideoCapture(source, cv2.CAP_FFMPEG)
+    rate = max(8000, int(video.get(cv2.CAP_PROP_BITRATE)))
+    video.release()
     done = subprocess.run(
         [*FFMPEG, "-hide_banner", "-loglevel", "error", "-n", "-ss", str(start), "-to", str(end),
-         "-i", source, "-c:v", "h264_videotoolbox", "-b:v", "8000k", "-c:a", "aac", target],
+         "-i", source, "-c:v", CODEC, "-b:v", f"{rate}k", "-c:a", "aac", target],
         capture_output=True, text=True,
     )
     if done.returncode:

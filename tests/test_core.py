@@ -1,5 +1,6 @@
 import json
 import os
+import subprocess
 import tempfile
 import time
 import unittest
@@ -7,18 +8,21 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import cv2
 import numpy as np
 import Quartz
 from PyQt6.QtWidgets import QApplication, QCheckBox
 from PyQt6.QtCore import QPoint, QPointF, Qt
 from PyQt6.QtTest import QTest
+from PyQt6.QtGui import QImage
 
-from webcam_gui import looks
+from webcam_gui import audio, looks, outputs, scene
 from webcam_gui.app import MainWindow
 from webcam_gui.audio import Limiter, Spectral, Track
 from webcam_gui.desktop_widget import DesktopWidget, level_key, measure
+from webcam_gui.outputs import Encoder, trim
 from webcam_gui.panels import Scenes
-from webcam_gui.pipeline import crop_rect, render, solid, to_ci
+from webcam_gui.pipeline import Pipeline, crop_rect, render, solid, to_ci
 from webcam_gui.scene import arrange, blank, draw_layers, import_obs, paint_back, wrap
 from webcam_gui.store import LOOK, Store, new_layer, new_scene
 from webcam_gui.studio import Studio
@@ -31,6 +35,9 @@ class Core(unittest.TestCase):
         self.folder = tempfile.TemporaryDirectory()
         self.path = Path(self.folder.name)
         self.addCleanup(self.folder.cleanup)
+        software = patch.object(outputs, "CODEC", "libx264")
+        software.start()
+        self.addCleanup(software.stop)
 
     def test_neutral_look_changes_nothing(self):
         self.assertLess(np.abs(looks.grade(looks.grid(), LOOK) - looks.grid()).max(), 1e-5)
@@ -197,6 +204,22 @@ class Core(unittest.TestCase):
             self.assertEqual(any(written[0]), not paused)
         mixer.tracks = {}
         app.processEvents()
+
+    def frames(self, path):
+        video, seen = cv2.VideoCapture(str(path), cv2.CAP_FFMPEG), []
+        while (read := video.read())[0]:
+            seen.append(read[1])
+        video.release()
+        return seen
+
+    def test_trim_keeps_the_quality(self):
+        source, target = self.path / "a.mp4", self.path / "b.mp4"
+        subprocess.run([
+            *outputs.FFMPEG, "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=30:d=2,noise=alls=100:allf=t",
+            "-c:v", outputs.CODEC, "-b:v", "40000k", str(source),
+        ], check=True)
+        trim(str(source), 0, 2, str(target))
+        self.assertGreater(target.stat().st_size, source.stat().st_size * 0.7)
 
     def test_damaged_settings_are_kept(self):
         (self.path / "s.json").write_text("{oops")
