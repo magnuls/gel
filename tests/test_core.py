@@ -371,6 +371,22 @@ class Core(unittest.TestCase):
             studio.mixer.stop()
         app.processEvents()
 
+    def test_big_gif_stays_small_in_memory(self):
+        path = self.path / "a.gif"
+        subprocess.run([
+            *outputs.FFMPEG, "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=s=640x360:r=20:d=2", str(path),
+        ], check=True)
+        with patch.object(scene, "GIF_BYTES", 4e6):
+            media = scene.Media()
+            image = media.still(str(path))
+        frames = media.stills[str(path)]
+        self.assertEqual(len(frames), 40)
+        self.assertLessEqual(sum(f.sizeInBytes() for f, _ in frames), 4.2e6)
+        self.assertAlmostEqual(image.width() / image.height(), 16 / 9, delta=0.05)
+        still = self.path / "a.png"
+        QImage(3000, 100, QImage.Format.Format_RGB32).save(str(still))
+        self.assertEqual(media.still(str(still)).width(), 3000)
+
     def test_damaged_settings_are_kept(self):
         (self.path / "s.json").write_text("{oops")
         Store(self.path / "s.json")

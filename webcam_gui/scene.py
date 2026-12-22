@@ -31,6 +31,9 @@ def blank(w, h, color):
     return frame
 
 
+GIF_BYTES = 256e6
+
+
 class Media:
     def __init__(self):
         self.stills, self.videos = {}, {}
@@ -40,15 +43,15 @@ class Media:
             reader = QImageReader(path)
             reader.setAutoTransform(True)
             frames = []
-            while len(frames) < 400:
+            count = min(400, reader.imageCount() or 400) if reader.supportsAnimation() else 1
+            while len(frames) < count:
                 image = reader.read()
                 if image.isNull():
                     break
-                if image.width() > 3840:
-                    image = image.scaledToWidth(3840, Qt.TransformationMode.SmoothTransformation)
+                widest = min(3840, int((GIF_BYTES / 4 / count * image.width() / image.height()) ** 0.5))
+                if image.width() > widest:
+                    image = image.scaledToWidth(widest, Qt.TransformationMode.SmoothTransformation)
                 frames.append((image, max(reader.nextImageDelay(), 20)))
-                if not reader.supportsAnimation():
-                    break
             self.stills[path] = frames
         frames = self.stills[path]
         if not frames:
