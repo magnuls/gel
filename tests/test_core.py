@@ -248,6 +248,31 @@ class Core(unittest.TestCase):
         encoder.close()
         self.assertGreater(len(self.frames(path)), 60)
 
+    def test_stuck_stream_can_be_closed(self):
+        stuck = self.path / "stuck.sh"
+        stuck.write_text("#!/bin/sh\nexec sleep 60\n")
+        stuck.chmod(0o755)
+        with patch.object(outputs, "FFMPEG", [str(stuck)]), patch.object(outputs, "HELPER", stuck):
+            encoder = Encoder("rtmps://example.invalid", 1280, 720, 30, 6000, live=True)
+        frame = np.zeros((720, 1280, 4), np.uint8)
+        for _ in range(9):
+            encoder.video.put((frame, 1), timeout=2)
+        started = time.monotonic()
+        self.assertFalse(encoder.close())
+        self.assertLess(time.monotonic() - started, 8)
+        self.assertEqual(encoder.error, "The encoder stopped responding.")
+        self.assertIsNotNone(encoder.relay.poll())
+
+    def test_slow_stream_may_finish(self):
+        reads, slow = self.path / "reads.sh", self.path / "slow.sh"
+        reads.write_text("#!/bin/sh\nexec cat > /dev/null\n")
+        slow.write_text("#!/bin/sh\ncat > /dev/null\nsleep 6\n")
+        for script in (reads, slow):
+            script.chmod(0o755)
+        with patch.object(outputs, "FFMPEG", [str(reads)]), patch.object(outputs, "HELPER", slow):
+            encoder = Encoder("rtmps://example.invalid", 64, 64, 30, 6000, live=True)
+        self.assertTrue(encoder.close(), encoder.error)
+
     def test_trim_keeps_the_quality(self):
         source, target = self.path / "a.mp4", self.path / "b.mp4"
         subprocess.run([

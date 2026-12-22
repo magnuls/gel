@@ -126,21 +126,30 @@ class Encoder:
 
     def close(self):
         self.closed = True
+        patience = 5 if self.relay else 20
+        processes = [p for p in (self.relay, self.process) if p]
         for source in (self.video, self.audio):
             while True:
                 try:
-                    source.put(None, timeout=5)
+                    source.put(None, timeout=patience)
                     break
                 except queue.Full:
-                    if not self.alive:
-                        source.get_nowait()
+                    for process in processes:
+                        process.terminate()
         ok = True
-        for process in filter(None, (self.process, self.relay)):
+        for process in reversed(processes):
             try:
                 ok = process.wait(20) == 0 and ok
             except subprocess.TimeoutExpired:
-                process.kill()
                 self.error, ok = "The encoder stopped responding.", False
+                for other in processes:
+                    other.terminate()
+                try:
+                    process.wait(5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+        if not ok and not self.error:
+            self.error = "The encoder stopped responding."
         return ok
 
 
