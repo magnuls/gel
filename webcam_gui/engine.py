@@ -233,7 +233,9 @@ class Engine(QThread):
                         targets = dict(self.encoders)
                     for key, encoder in targets.items():
                         if key == "clean":
-                            if raw is not None and self.raw_size == self.clean:
+                            if self.paused:
+                                encoder.push_video(blank(*self.clean, "#000000"))
+                            elif raw is not None and self.raw_size == self.clean:
                                 encoder.push_video(render(raw, *self.clean))
                         else:
                             encoder.push_video(frame)

@@ -282,6 +282,8 @@ class Mixer(QObject):
         mix = np.zeros((n, 2), np.float32)
         for track in list(self.tracks.values()):
             block = track.pull(n)
+            if self.engine.paused:
+                block[:] = 0
             if track.file:
                 track.file.writeframes(self.pcm(block))
             mix += block

@@ -1,6 +1,7 @@
 import json
 import os
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,10 +15,10 @@ from PyQt6.QtTest import QTest
 
 from webcam_gui import looks
 from webcam_gui.app import MainWindow
-from webcam_gui.audio import Limiter, Spectral
+from webcam_gui.audio import Limiter, Spectral, Track
 from webcam_gui.desktop_widget import DesktopWidget, level_key, measure
 from webcam_gui.panels import Scenes
-from webcam_gui.pipeline import crop_rect, render, solid
+from webcam_gui.pipeline import crop_rect, render, solid, to_ci
 from webcam_gui.scene import arrange, blank, draw_layers, import_obs, paint_back, wrap
 from webcam_gui.store import LOOK, Store, new_layer, new_scene
 from webcam_gui.studio import Studio
@@ -150,6 +151,51 @@ class Core(unittest.TestCase):
             quartz.CGPreflightScreenCaptureAccess.return_value = False
             studio.sources.sync()
             self.assertIn("Screen & System Audio Recording", said[0])
+        app.processEvents()
+
+    def test_pause_reaches_every_file(self):
+        app = QApplication.instance() or QApplication([])
+        live = to_ci(np.full((1080, 1920, 4), (10, 200, 30, 255), np.uint8))
+        camera = SimpleNamespace(latest=live, error="", size=(1920, 1080, 30), stop=lambda: None)
+        files = {name: SimpleNamespace(seen=[]) for name in ("record", "clean")}
+        for file in files.values():
+            file.push_video = lambda frame, seen=file.seen: seen.append(frame[5, 5, :3].tolist())
+            file.push_audio = lambda pcm: None
+        with patch("webcam_gui.engine.Capture", return_value=camera):
+            studio = Studio(Store(self.path / "s.json"))
+            engine = studio.engine
+            engine.clean = (1920, 1080)
+            for name, file in files.items():
+                engine.add_encoder(name, file)
+            engine.wants.add("record")
+            engine.start()
+            try:
+                for paused in (False, True, False):
+                    engine.paused = paused
+                    time.sleep(0.3)
+                    for file in files.values():
+                        file.seen.clear()
+                    time.sleep(0.3)
+                    for name, file in files.items():
+                        with self.subTest(file=name, paused=paused):
+                            self.assertTrue(file.seen)
+                            self.assertEqual([10, 200, 30] in file.seen, not paused)
+            finally:
+                engine.stop()
+        written = []
+        track = Track({"kind": "microphone", "name": "x"})
+        track.file = SimpleNamespace(writeframes=written.append, close=lambda: None)
+        mixer = studio.mixer
+        mixer.tracks = {("microphone", "x"): track}
+        for paused in (False, True):
+            engine.paused = paused
+            track.feed(np.full((48000, 2), 0.5, np.float32))
+            written.clear()
+            mixer.clock, mixer.done = time.monotonic() - 0.1, 0
+            mixer.tick()
+            self.assertGreater(len(written[0]), 0)
+            self.assertEqual(any(written[0]), not paused)
+        mixer.tracks = {}
         app.processEvents()
 
     def test_damaged_settings_are_kept(self):
