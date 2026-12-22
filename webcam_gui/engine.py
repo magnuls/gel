@@ -33,7 +33,6 @@ class Engine(QThread):
         self.clean = None
         self.paused = False
         self.running = True
-        self.virtual = False
         self.raw_size = None
         self.rate = 0.0
         self.captures = {}
